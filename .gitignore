@@ -1,0 +1,12 @@
+node_modules/
+.next/
+*.tsbuildinfo
+.env
+api/bin/
+.DS_Store
+
+# Local server/personal deployment files
+Caddyfile
+deploy.sh
+DEPLOY_PROMPT.md
+HANDOFF.md

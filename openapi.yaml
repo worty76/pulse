@@ -1,0 +1,1134 @@
+openapi: 3.1.0
+info:
+  title: PULSE API
+  version: 0.1.0
+  description: 'Single-user habit, goal and daily check-in API. Dates are YYYY-MM-DD in the user''s timezone.
+    There is no authentication: the API must only be reachable from the web container. Errors always look
+    like {error:{code,message}}.'
+servers:
+- url: /api
+paths:
+  /day/{date}:
+    get:
+      operationId: getDay
+      parameters:
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^(\d{4}-\d{2}-\d{2}|today)$
+      responses:
+        '200':
+          description: Scheduled activities with check-ins, status and progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Day'
+        default:
+          $ref: '#/components/responses/Error'
+      description: The date may be the literal "today", which resolves in the user's timezone.
+  /checkins/{activityId}/{date}:
+    put:
+      operationId: putCheckin
+      description: Idempotent upsert. Rejects dates more than one day after today.
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/Date'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Checkin'
+      responses:
+        '200':
+          description: Stored check-in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checkin'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteCheckin
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/Date'
+      responses:
+        '204':
+          description: Cleared
+        default:
+          $ref: '#/components/responses/Error'
+  /activities:
+    get:
+      operationId: listActivities
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Activity'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createActivity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /activities/{activityId}:
+    patch:
+      operationId: updateActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getActivity
+      description: An activity with its streak (as of the date), 30-day consistency and the 28 days ending
+        at the date.
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityDetail'
+        default:
+          $ref: '#/components/responses/Error'
+  /activities/{activityId}/status:
+    post:
+      operationId: setActivityStatus
+      description: Pause, resume or archive. Stored as date gaps so history stays honest.
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  enum:
+                  - active
+                  - paused
+                  - archived
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        default:
+          $ref: '#/components/responses/Error'
+  /goals:
+    get:
+      operationId: listGoals
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoalWithProgress'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createGoal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalWithProgress'
+        default:
+          $ref: '#/components/responses/Error'
+  /goals/{goalId}:
+    get:
+      operationId: getGoal
+      parameters:
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalDetail'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateGoal
+      parameters:
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalWithProgress'
+        default:
+          $ref: '#/components/responses/Error'
+  /history:
+    get:
+      operationId: getHistory
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+      responses:
+        '200':
+          description: One entry per calendar cell
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DaySummary'
+        default:
+          $ref: '#/components/responses/Error'
+  /insights:
+    get:
+      operationId: getInsights
+      responses:
+        '200':
+          description: Everything the Insights screen shows, derived on the server
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        default:
+          $ref: '#/components/responses/Error'
+      description: Weekly series, heatmap, per-activity consistency, category share, best weekday and
+        measurable trends.
+  /journal:
+    get:
+      operationId: listJournal
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JournalEntry'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createJournal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+        default:
+          $ref: '#/components/responses/Error'
+  /settings:
+    get:
+      operationId: getSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        default:
+          $ref: '#/components/responses/Error'
+  /day/{date}/note:
+    put:
+      operationId: putDayNote
+      description: Sets the note for a day. An empty note removes it.
+      parameters:
+      - $ref: '#/components/parameters/Date'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - note
+              properties:
+                note:
+                  type: string
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - date
+                - note
+                properties:
+                  date:
+                    type: string
+                  note:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /journal/{id}:
+    put:
+      operationId: updateJournal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteJournal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted
+        default:
+          $ref: '#/components/responses/Error'
+  /seed:
+    post:
+      operationId: seed
+      description: Replaces all data with the Alex sample data. Only exists when PULSE_ALLOW_SEED=true.
+      responses:
+        '200':
+          description: Seeded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  today:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /healthz:
+    get:
+      operationId: healthz
+      description: Liveness and database reachability. Not proxied to the browser.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    Date:
+      name: date
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^\d{4}-\d{2}-\d{2}$
+    ActivityId:
+      name: activityId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+    Checkin:
+      type: object
+      properties:
+        done:
+          type: boolean
+        value:
+          type:
+          - number
+          - 'null'
+        note:
+          type: string
+        detail: {}
+      description: Stored check-in. For a measurable activity the value against the target decides whether
+        it is done; done is kept as sent.
+    Activity:
+      type: object
+      required:
+      - id
+      - name
+      - category
+      - type
+      - schedule
+      - start
+      - status
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        type:
+          enum:
+          - binary
+          - measurable
+          - observation
+        schedule:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+          description: Monday = 0
+        goalId:
+          type:
+          - string
+          - 'null'
+        start:
+          type: string
+        status:
+          enum:
+          - active
+          - paused
+          - archived
+        gaps:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type:
+              - string
+              - 'null'
+            description: '[from, to): the days the activity was paused or archived. to is null while the
+              gap is open.'
+        once:
+          type: string
+        target:
+          type: number
+        unit:
+          type: string
+        step:
+          type: number
+    ActivityInput:
+      type: object
+      required:
+      - name
+      - category
+      - type
+      - schedule
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        category:
+          type: string
+        type:
+          enum:
+          - binary
+          - measurable
+          - observation
+        schedule:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        goalId:
+          type:
+          - string
+          - 'null'
+        target:
+          type: number
+        unit:
+          type: string
+        step:
+          type: number
+        once:
+          type: string
+          format: date
+          description: A one-off activity happens on this date only; the schedule may then be empty.
+    Day:
+      type: object
+      required:
+      - today
+      - date
+      - status
+      - progress
+      - items
+      - week
+      - weeklyConsistency
+      properties:
+        date:
+          type: string
+        status:
+          enum:
+          - done
+          - partial
+          - missed
+          - rest
+          - open
+          - future
+        progress:
+          $ref: '#/components/schemas/Progress'
+        note:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - activity
+            - done
+            - streak
+            properties:
+              activity:
+                $ref: '#/components/schemas/Activity'
+              checkin:
+                $ref: '#/components/schemas/Checkin'
+              done:
+                type: boolean
+              streak:
+                type: integer
+        today:
+          type: string
+          description: The server's today, in the user's timezone.
+        week:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayPoint'
+          description: The Monday-first week containing the date.
+        weeklyConsistency:
+          type: integer
+    DaySummary:
+      type: object
+      properties:
+        date:
+          type: string
+        inMonth:
+          type: boolean
+        status:
+          enum:
+          - done
+          - partial
+          - missed
+          - rest
+          - open
+          - future
+        done:
+          type: integer
+        total:
+          type: integer
+        pct:
+          type: integer
+      required:
+      - date
+      - inMonth
+      - status
+      - done
+      - total
+      - pct
+    GoalInput:
+      type: object
+      required:
+      - title
+      - target
+      - unit
+      - driver
+      - deadline
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        target:
+          type: number
+        unit:
+          type: string
+        driver:
+          type: string
+        deadline:
+          type: string
+    GoalWithProgress:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        start:
+          type: string
+        deadline:
+          type: string
+        driver:
+          type: string
+        progress:
+          $ref: '#/components/schemas/GoalProgress'
+        status:
+          enum:
+          - Complete
+          - Ahead of pace
+          - On pace
+          - Slightly behind
+        description:
+          type: string
+      required:
+      - id
+      - title
+      - category
+      - unit
+      - start
+      - deadline
+      - driver
+      - progress
+      - status
+    JournalInput:
+      type: object
+      properties:
+        date:
+          type: string
+          description: The day the entry is about. Defaults to today on create, unchanged on update. Never
+            in the future.
+        title:
+          type: string
+        body:
+          type: string
+        goalIds:
+          type: array
+          items:
+            type: string
+        activityIds:
+          type: array
+          items:
+            type: string
+      required:
+      - title
+      - body
+    JournalEntry:
+      allOf:
+      - $ref: '#/components/schemas/JournalInput'
+      - type: object
+        required:
+        - id
+        - goalIds
+        - activityIds
+        - createdAt
+        - updatedAt
+        - date
+        properties:
+          id:
+            type: string
+          goalIds:
+            type: array
+            items:
+              type: string
+          activityIds:
+            type: array
+            items:
+              type: string
+          createdAt:
+            type: string
+            format: date-time
+          updatedAt:
+            type: string
+            format: date-time
+          date:
+            type: string
+    Settings:
+      type: object
+      properties:
+        name:
+          type: string
+        theme:
+          enum:
+          - dark
+          - light
+        timezone:
+          type: string
+          description: IANA name. "Today" is computed in this timezone.
+        weekStart:
+          enum:
+          - monday
+          - sunday
+      description: On PATCH only the fields that are sent change.
+      required:
+      - name
+      - theme
+      - timezone
+      - weekStart
+    Progress:
+      type: object
+      required:
+      - done
+      - total
+      - pct
+      properties:
+        done:
+          type: integer
+        total:
+          type: integer
+        pct:
+          type: integer
+    DayPoint:
+      type: object
+      required:
+      - date
+      - done
+      - total
+      - pct
+      - status
+      properties:
+        date:
+          type: string
+        done:
+          type: integer
+        total:
+          type: integer
+        pct:
+          type: integer
+        status:
+          enum:
+          - done
+          - partial
+          - missed
+          - rest
+          - open
+          - future
+    GoalProgress:
+      type: object
+      required:
+      - current
+      - target
+      - pct
+      - expected
+      - paceDelta
+      - daysLeft
+      - weeksLeft
+      properties:
+        current:
+          type: number
+        target:
+          type: number
+        pct:
+          type: integer
+        expected:
+          type: number
+        paceDelta:
+          type: number
+        daysLeft:
+          type: integer
+        weeksLeft:
+          type: number
+    Insights:
+      type: object
+      required:
+      - today
+      - week
+      - weeklyConsistency
+      - trend
+      - weekly
+      - heat
+      - categories
+      - bestWeekday
+      - habits
+      - goals
+      - measurable
+      - since
+      properties:
+        today:
+          type: string
+        week:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayPoint'
+          description: The last seven days.
+        weeklyConsistency:
+          type: integer
+        trend:
+          type: object
+          required:
+          - current
+          - previous
+          properties:
+            current:
+              type: integer
+            previous:
+              type: integer
+          description: Seven days ending yesterday against the seven before.
+        weekly:
+          type: array
+          items:
+            type: object
+            required:
+            - start
+            - end
+            - pct
+            properties:
+              start:
+                type: string
+              end:
+                type: string
+              pct:
+                type: integer
+        heat:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayPoint'
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+            - category
+            - count
+            - pct
+            properties:
+              category:
+                type: string
+              count:
+                type: integer
+              pct:
+                type: integer
+        bestWeekday:
+          type: object
+          required:
+          - index
+          - pct
+          properties:
+            index:
+              type: integer
+              description: Monday = 0
+            pct:
+              type: integer
+        habits:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - category
+            - consistency
+            - streak
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              category:
+                type: string
+              consistency:
+                $ref: '#/components/schemas/Progress'
+              streak:
+                type: integer
+        goals:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - title
+            - progress
+            - status
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              progress:
+                $ref: '#/components/schemas/GoalProgress'
+              status:
+                enum:
+                - Complete
+                - Ahead of pace
+                - On pace
+                - Slightly behind
+        measurable:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - target
+            - unit
+            - series
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              target:
+                type: number
+              unit:
+                type: string
+              series:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - date
+                  - scheduled
+                  - value
+                  properties:
+                    date:
+                      type: string
+                    scheduled:
+                      type: boolean
+                    value:
+                      type:
+                      - number
+                      - 'null'
+        since:
+          type: string
+          description: The day the earliest recurring activity started, or today when there is none.
+    ActivityDetail:
+      allOf:
+      - $ref: '#/components/schemas/Activity'
+      - type: object
+        required:
+        - streak
+        - consistency
+        - days
+        properties:
+          streak:
+            type: integer
+          consistency:
+            $ref: '#/components/schemas/Progress'
+          days:
+            type: array
+            items:
+              type: object
+              required:
+              - date
+              - scheduled
+              - done
+              properties:
+                date:
+                  type: string
+                scheduled:
+                  type: boolean
+                done:
+                  type: boolean
+    GoalDetail:
+      allOf:
+      - $ref: '#/components/schemas/GoalWithProgress'
+      - type: object
+        required:
+        - remaining
+        - neededPerWeek
+        - last28
+        - finish
+        - daysBeforeDeadline
+        - weeks
+        - recent
+        - activities
+        properties:
+          remaining:
+            type: number
+          neededPerWeek:
+            type: number
+          last28:
+            type: number
+            description: Contribution over the last 28 days.
+          finish:
+            type:
+            - string
+            - 'null'
+            description: Projected finish at the last 28 days' rate; null when there is no pace to project.
+          daysBeforeDeadline:
+            type:
+            - integer
+            - 'null'
+            description: Positive when the projection lands before the deadline.
+          weeks:
+            type: array
+            items:
+              type: object
+              required:
+              - end
+              - value
+              properties:
+                end:
+                  type: string
+                value:
+                  type: number
+          recent:
+            type: array
+            items:
+              type: object
+              required:
+              - date
+              - value
+              properties:
+                date:
+                  type: string
+                value:
+                  type: number
+          activities:
+            type: array
+            items:
+              type: object
+              required:
+              - activity
+              - drives
+              - consistency
+              - streak
+              properties:
+                activity:
+                  $ref: '#/components/schemas/Activity'
+                drives:
+                  type: boolean
+                consistency:
+                  $ref: '#/components/schemas/Progress'
+                streak:
+                  type: integer

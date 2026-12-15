@@ -1,0 +1,62 @@
+# PULSE: Postgres, the Go API and the Next.js app.
+# Only the web service is published. The API and database sit on an internal network,
+# which is the whole access control for this single-user app: do not publish them.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-pulse}
+    volumes:
+      - pulse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-pulse}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pulse}?sslmode=disable
+      PULSE_ADDR: ":8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+
+  web:
+    build:
+      context: ./web
+      args:
+        API_ORIGIN: http://api:8080
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PULSE_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, default]
+
+  proxy:
+    image: caddy:2-alpine
+    profiles: [auth]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - web
+    networks: [default]
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  pulse-data:

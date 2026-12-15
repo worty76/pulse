@@ -1,0 +1,19 @@
+<!-- @dsCard group="Data" height=190 subtitle="Complete, partial, quiet, rest, today, selected, future" -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font:15px var(--font-sans)}
+.cal{display:grid;grid-template-columns:repeat(7,86px);gap:8px}
+.cd{height:80px;border-radius:12px;border:1px solid transparent;display:flex;flex-direction:column;justify-content:space-between;padding:8px 9px;background:linear-gradient(var(--tint),var(--tint)) bottom/100% calc(var(--p)*1%) no-repeat,var(--bg2)}
+.cd.fut{background:transparent;border:1px dashed var(--line)}.cd.rest{background:transparent}.cd.sel{border-color:var(--lime);box-shadow:0 0 0 3px var(--lime-dim)}
+.n{font:500 13px var(--font-mono);color:var(--fg2)}.cd.today .n{color:var(--lime-text)}.cd.rest .n{color:var(--fg3)}
+.ci{display:block;width:16px;height:16px;border-radius:50%;align-self:flex-end}.ci.done{background:var(--lime)}
+.ci.partial{background:conic-gradient(var(--lime) calc(var(--p)*1%),var(--line2) 0);-webkit-mask:radial-gradient(circle 5px,transparent 98%,#000);mask:radial-gradient(circle 5px,transparent 98%,#000)}
+.ci.missed{width:6px;height:6px;margin:5px;background:var(--fg3);opacity:.6}.ci.rest{width:10px;height:0;border-top:1.5px dashed var(--line2);border-radius:0;margin:8px 3px}
+.k{font:500 10px var(--font-mono);letter-spacing:.1em;color:var(--fg3);text-align:center;margin-top:8px;text-transform:uppercase}
+</style></head><body><div class="cal">
+<div><div class="cd" style="--p:100"><span class="n">1</span><i class="ci done"></i></div><div class="k">Complete</div></div>
+<div><div class="cd" style="--p:62"><span class="n">4</span><i class="ci partial" style="--p:62"></i></div><div class="k">Partial</div></div>
+<div><div class="cd" style="--p:0"><span class="n">18</span><i class="ci missed"></i></div><div class="k">Quiet</div></div>
+<div><div class="cd rest"><span class="n">13</span><i class="ci rest"></i></div><div class="k">Rest</div></div>
+<div><div class="cd today" style="--p:38"><span class="n">15</span><i class="ci partial" style="--p:38"></i></div><div class="k">Today</div></div>
+<div><div class="cd sel" style="--p:75"><span class="n">9</span><i class="ci partial" style="--p:75"></i></div><div class="k">Selected</div></div>
+<div><div class="cd fut"><span class="n">20</span></div><div class="k">Future</div></div></div></body></html>

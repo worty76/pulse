@@ -1,0 +1,12 @@
+# Optional Basic Auth reverse proxy for exposing PULSE beyond localhost.
+# 1. Generate a bcrypt hash:
+#      docker run --rm caddy:2-alpine caddy hash-password --plaintext 'your-strong-password'
+# 2. Copy this file to Caddyfile, replace <username> and <bcrypt-hash>, chmod 600 Caddyfile.
+# 3. Run: docker compose --profile auth up -d
+:80 {
+	@protected path /app /app/* /api /api/*
+	basic_auth @protected {
+		<username> <bcrypt-hash>
+	}
+	reverse_proxy web:3000
+}

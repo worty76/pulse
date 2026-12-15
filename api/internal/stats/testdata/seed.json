@@ -1,0 +1,1760 @@
+{
+ "v": 1,
+ "today": "2026-12-15",
+ "theme": "dark",
+ "profile": {
+  "name": "Alex"
+ },
+ "habits": [
+  {
+   "id": "h1",
+   "name": "Study one mathematics chapter",
+   "desc": "Linear algebra, one chapter a day",
+   "category": "Learning",
+   "type": "binary",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": "g1",
+   "start": "2026-11-30",
+   "status": "active"
+  },
+  {
+   "id": "h2",
+   "name": "Review previous chapters",
+   "desc": "Twice a week, redo two exercises from earlier chapters",
+   "category": "Learning",
+   "type": "binary",
+   "schedule": [
+    1,
+    4
+   ],
+   "goalId": "g1",
+   "start": "2026-11-30",
+   "status": "active"
+  },
+  {
+   "id": "h8",
+   "name": "Learn 10 Japanese words",
+   "desc": "Genki I vocabulary deck",
+   "category": "Learning",
+   "type": "measurable",
+   "target": 10,
+   "unit": "words",
+   "step": 1,
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": "g3",
+   "start": "2026-10-19",
+   "status": "active"
+  },
+  {
+   "id": "h3",
+   "name": "Solve one algorithm problem",
+   "desc": "Medium difficulty, write up the approach",
+   "category": "Engineering",
+   "type": "binary",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "goalId": "g2",
+   "start": "2026-10-05",
+   "status": "active"
+  },
+  {
+   "id": "h4",
+   "name": "Review production metrics",
+   "desc": "Registrations, errors and payment health",
+   "category": "Work",
+   "type": "observation",
+   "unit": "registrations",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "goalId": null,
+   "start": "2026-10-01",
+   "status": "active"
+  },
+  {
+   "id": "h5",
+   "name": "Check newly released features",
+   "desc": "Skim the changelog and the release channel",
+   "category": "Work",
+   "type": "binary",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "goalId": null,
+   "start": "2026-10-12",
+   "status": "active"
+  },
+  {
+   "id": "h6",
+   "name": "Read for 20 minutes",
+   "desc": "Paper book, no screen",
+   "category": "Personal",
+   "type": "measurable",
+   "target": 20,
+   "unit": "min",
+   "step": 5,
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": null,
+   "start": "2026-10-01",
+   "status": "active"
+  },
+  {
+   "id": "h9",
+   "name": "Drink 8 glasses of water",
+   "desc": "Tracked through the day",
+   "category": "Personal",
+   "type": "measurable",
+   "target": 8,
+   "unit": "glasses",
+   "step": 1,
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": null,
+   "start": "2026-10-01",
+   "status": "active"
+  },
+  {
+   "id": "h7",
+   "name": "Exercise",
+   "desc": "30 minutes of movement: run, lift or climb",
+   "category": "Personal",
+   "type": "binary",
+   "schedule": [
+    0,
+    2,
+    4,
+    5
+   ],
+   "goalId": "g4",
+   "start": "2026-10-01",
+   "status": "active"
+  },
+  {
+   "id": "h10",
+   "name": "Evening stretch",
+   "desc": "Ten minutes before bed",
+   "category": "Personal",
+   "type": "binary",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": null,
+   "start": "2026-10-01",
+   "status": "paused",
+   "gaps": [
+    [
+     "2026-12-01",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "h11",
+   "name": "Cold shower",
+   "desc": "Retired after a month",
+   "category": "Personal",
+   "type": "binary",
+   "schedule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "goalId": null,
+   "start": "2026-10-01",
+   "status": "archived",
+   "gaps": [
+    [
+     "2026-11-10",
+     null
+    ]
+   ]
+  }
+ ],
+ "goals": [
+  {
+   "id": "g1",
+   "title": "Finish Mathematics Fundamentals",
+   "desc": "Work through the whole textbook, one chapter per study day, with a review twice a week so earlier chapters stay fresh.",
+   "category": "Learning",
+   "target": 30,
+   "unit": "chapters",
+   "driver": "h1",
+   "start": "2026-11-30",
+   "deadline": "2027-02-14"
+  },
+  {
+   "id": "g2",
+   "title": "Improve problem-solving skills",
+   "desc": "Build a steady algorithm practice: one real problem a weekday, with the approach written down.",
+   "category": "Engineering",
+   "target": 120,
+   "unit": "problems",
+   "driver": "h3",
+   "start": "2026-10-05",
+   "deadline": "2027-02-28"
+  },
+  {
+   "id": "g3",
+   "title": "Become proficient in Japanese",
+   "desc": "Reach a working N4 vocabulary through ten new words every study day.",
+   "category": "Learning",
+   "target": 2000,
+   "unit": "words",
+   "driver": "h8",
+   "start": "2026-10-19",
+   "deadline": "2027-09-30"
+  },
+  {
+   "id": "g4",
+   "title": "Improve physical fitness",
+   "desc": "Four movement sessions a week through winter.",
+   "category": "Personal",
+   "target": 60,
+   "unit": "sessions",
+   "driver": "h7",
+   "start": "2026-10-01",
+   "deadline": "2027-03-31"
+  }
+ ],
+ "checkins": {
+  "2026-10-01": {
+   "h4": {
+    "done": true,
+    "value": 1279,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 4
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-02": {
+   "h4": {
+    "done": true,
+    "value": 1260,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-03": {
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-05": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1271,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-06": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1252,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-10-07": {
+   "h4": {
+    "done": true,
+    "value": 1225,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h7": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-08": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1190,
+    "note": ""
+   },
+   "h6": {
+    "value": 10
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-10-09": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1323,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-10": {
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-12": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1315,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-10-13": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1182,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 10
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-14": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1217,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-15": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1244,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-16": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1323,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-17": {
+   "h6": {
+    "value": 22
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-10-19": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1280,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-10-20": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1232,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-22": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1278,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-23": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1251,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-24": {
+   "h8": {
+    "value": 11
+   },
+   "h6": {
+    "value": 20
+   },
+   "h7": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-26": {
+   "h8": {
+    "value": 10
+   },
+   "h4": {
+    "done": true,
+    "value": 1286,
+    "note": ""
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-27": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1259,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-10-28": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1188,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-29": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1321,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-30": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1299,
+    "note": ""
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-10-31": {
+   "h8": {
+    "value": 10
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-11-02": {
+   "h8": {
+    "value": 10
+   },
+   "h4": {
+    "done": true,
+    "value": 1219,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-11-05": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1292,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-11-06": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1211,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-11-07": {
+   "h8": {
+    "value": 5
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-11-09": {
+   "h8": {
+    "value": 11
+   },
+   "h4": {
+    "done": true,
+    "value": 1316,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   },
+   "h11": {
+    "done": true
+   }
+  },
+  "2026-11-10": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1210,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   }
+  },
+  "2026-11-11": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1183,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-12": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1264,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-13": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1237,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h9": {
+    "value": 4
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-14": {
+   "h8": {
+    "value": 10
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-16": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1272,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-17": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1245,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-19": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1327,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-20": {
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1307,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-21": {
+   "h8": {
+    "value": 10
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-23": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1288,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-11-24": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1299,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-25": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1226,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-26": {
+   "h8": {
+    "value": 10
+   },
+   "h4": {
+    "done": true,
+    "value": 1253,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 4
+   }
+  },
+  "2026-11-27": {
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1280,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-28": {
+   "h8": {
+    "value": 10
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-11-30": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   },
+   "h10": {
+    "done": true
+   }
+  },
+  "2026-12-01": {
+   "h1": {
+    "done": true
+   },
+   "h2": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1265,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   }
+  },
+  "2026-12-02": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1238,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-12-03": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1211,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   }
+  },
+  "2026-12-04": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1184,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   }
+  },
+  "2026-12-05": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h9": {
+    "value": 9
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-12-07": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1203,
+    "note": ""
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-12-08": {
+   "h1": {
+    "done": true
+   },
+   "h2": {
+    "done": true
+   },
+   "h8": {
+    "value": 11
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1308,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   }
+  },
+  "2026-12-09": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1281,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   }
+  },
+  "2026-12-10": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1195,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h9": {
+    "value": 8
+   }
+  },
+  "2026-12-11": {
+   "h1": {
+    "done": true
+   },
+   "h2": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h4": {
+    "done": true,
+    "value": 1222,
+    "note": ""
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 22
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-12-12": {
+   "h1": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 9
+   }
+  },
+  "2026-12-14": {
+   "h1": {
+    "done": true
+   },
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h5": {
+    "done": true
+   },
+   "h6": {
+    "value": 20
+   },
+   "h9": {
+    "value": 8
+   },
+   "h7": {
+    "done": true
+   }
+  },
+  "2026-12-15": {
+   "h8": {
+    "value": 10
+   },
+   "h3": {
+    "done": true
+   },
+   "h4": {
+    "done": true,
+    "value": 1284,
+    "note": "Registrations up 4.2% on last Tuesday. Two failed payments, both expired cards.",
+    "detail": "Dashboard: signups / payments"
+   },
+   "h9": {
+    "value": 5
+   }
+  }
+ },
+ "dayNotes": {
+  "2026-12-09": "Skipped the chapter. The late deploy ate the evening. Picked it up Thursday and did two chapters of exercises.",
+  "2026-12-14": "Chapter 12 felt like the first one where the ideas clicked.",
+  "2026-12-13": "Sunday. Rest day, no plans. Went for a long walk instead.",
+  "2026-12-11": "Good day. Solved the sliding window problem without hints."
+ },
+ "journal": [
+  {
+   "id": "j5",
+   "date": "2026-12-14",
+   "title": "Where the chapters finally connect",
+   "text": "Chapter 12 on eigenvalues made the previous six feel connected. I kept thinking of a matrix as something that moves space, and eigenvectors as the directions that only stretch. I want to redo the exercises from chapter 9 with that picture in mind.\n\nNext week: start the review sessions with a blank page and rebuild the idea from scratch before opening the book.",
+   "links": [
+    {
+     "type": "goal",
+     "id": "g1"
+    }
+   ]
+  },
+  {
+   "id": "j4",
+   "date": "2026-12-11",
+   "title": "Sliding window, again",
+   "text": "Solved the longest substring problem cleanly. The trick was to stop thinking about windows and think about the invariant: what must always be true inside the window. Once I wrote that down, the code was ten lines.",
+   "links": [
+    {
+     "type": "goal",
+     "id": "g2"
+    },
+    {
+     "type": "habit",
+     "id": "h3"
+    }
+   ]
+  },
+  {
+   "id": "j3",
+   "date": "2026-12-09",
+   "title": "A missed day",
+   "text": "Skipped the chapter. A late deploy ate the evening and I was done by nine. No guilt about it. The plan already has slack and I am ahead of pace. What I want to notice is that I reached for the book anyway at ten and read three pages.",
+   "links": [
+    {
+     "type": "habit",
+     "id": "h1"
+    }
+   ]
+  },
+  {
+   "id": "j2",
+   "date": "2026-12-03",
+   "title": "Ten words a day adds up",
+   "text": "About 330 words so far. The deck is easier when I say each word out loud and make one sentence. Particles are still the hard part: は and が keep swapping in my head.",
+   "links": [
+    {
+     "type": "goal",
+     "id": "g3"
+    }
+   ]
+  },
+  {
+   "id": "j1",
+   "date": "2026-11-30",
+   "title": "Starting the textbook",
+   "text": "First chapter of the linear algebra book. Setting the deadline to mid February leaves room for exercises and a couple of bad weeks.",
+   "links": [
+    {
+     "type": "goal",
+     "id": "g1"
+    }
+   ]
+  }
+ ]
+}
