@@ -192,13 +192,16 @@ function buildSeedDB(): DemoDB {
     [S.addDays(today, -1)]: 'Good momentum on algorithms; took a walk between study blocks.',
   };
 
+  const nowIso = new Date().toISOString();
+  const threeDaysAgoIso = new Date(Date.now() - 3 * 86400000).toISOString();
   const journal: JournalEntry[] = [
     {
       id: 'j_1',
       title: 'What slowed me down this week, and what helped',
       body: 'Checking messages before the first study block broke focus twice. Moving the math chapter to 08:00 made the rest of the morning effortless.',
       date: today,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
       goalIds: ['g_math', 'g_algo'],
       activityIds: ['a_math', 'a_algo'],
     },
@@ -207,7 +210,8 @@ function buildSeedDB(): DemoDB {
       title: 'Small measurable targets beat heroic plans',
       body: 'Ten Japanese words a day feels almost too easy, which is why I have not missed a day in two weeks.',
       date: S.addDays(today, -3),
-      createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
+      createdAt: threeDaysAgoIso,
+      updatedAt: threeDaysAgoIso,
       goalIds: ['g_jp'],
       activityIds: ['a_jp'],
     },
@@ -551,12 +555,14 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (method === 'GET') return jsonResp(d.journal);
     if (method === 'POST') {
       const inp = body as JournalInput;
+      const ts = new Date().toISOString();
       const entry: JournalEntry = {
         id: 'j_' + Math.random().toString(36).slice(2, 8),
         title: inp.title.trim(),
         body: inp.body ?? '',
         date: inp.date || today,
-        createdAt: new Date().toISOString(),
+        createdAt: ts,
+        updatedAt: ts,
         goalIds: inp.goalIds ?? [],
         activityIds: inp.activityIds ?? [],
       };
@@ -570,7 +576,7 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (idx === -1) return errResp(404, 'not_found', 'That entry does not exist.');
     if (method === 'PUT') {
       const inp = body as JournalInput;
-      d.journal[idx] = { ...d.journal[idx], ...inp, title: inp.title.trim() };
+      d.journal[idx] = { ...d.journal[idx], ...inp, title: inp.title.trim(), updatedAt: new Date().toISOString() };
       return jsonResp(d.journal[idx]);
     }
     if (method === 'DELETE') {
