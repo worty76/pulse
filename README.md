@@ -1,6 +1,12 @@
 <div align="center">
 
-# PULSE
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/pulse-logo-horizontal-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/svg/pulse-logo-horizontal-light.svg" />
+  <img alt="PULSE" src="docs/brand/png/pulse-logo-horizontal-dark-2x.png" height="56" />
+</picture>
+
+<br />
 
 **Your progress is what you do.**
 
