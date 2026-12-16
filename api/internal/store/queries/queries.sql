@@ -5,6 +5,13 @@ SELECT name, theme, timezone, week_start FROM settings WHERE id = 1;
 UPDATE settings SET name = $1, theme = $2, timezone = $3, week_start = $4 WHERE id = 1
 RETURNING name, theme, timezone, week_start;
 
+-- name: GetFocusFx :one
+SELECT focus_fx FROM settings WHERE id = 1;
+
+-- name: UpdateFocusFx :one
+UPDATE settings SET focus_fx = $1 WHERE id = 1
+RETURNING focus_fx;
+
 -- name: ListActivities :many
 SELECT * FROM activities ORDER BY created_at, id;
 
@@ -53,17 +60,17 @@ UPDATE goals SET title = $2, description = $3, category = $4, target = $5, unit 
 WHERE id = $1 RETURNING *;
 
 -- name: ListCheckins :many
-SELECT activity_id, date, done, value, note, detail FROM checkins;
+SELECT activity_id, date, done, value, note, detail, focus FROM checkins;
 
 -- name: ListCheckinsOn :many
-SELECT activity_id, date, done, value, note, detail FROM checkins WHERE date = $1;
+SELECT activity_id, date, done, value, note, detail, focus FROM checkins WHERE date = $1;
 
 -- name: UpsertCheckin :one
-INSERT INTO checkins (activity_id, date, done, value, note, detail)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO checkins (activity_id, date, done, value, note, detail, focus)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (activity_id, date) DO UPDATE
-SET done = EXCLUDED.done, value = EXCLUDED.value, note = EXCLUDED.note, detail = EXCLUDED.detail, updated_at = now()
-RETURNING activity_id, date, done, value, note, detail;
+SET done = EXCLUDED.done, value = EXCLUDED.value, note = EXCLUDED.note, detail = EXCLUDED.detail, focus = EXCLUDED.focus, updated_at = now()
+RETURNING activity_id, date, done, value, note, detail, focus;
 
 -- name: DeleteCheckin :exec
 DELETE FROM checkins WHERE activity_id = $1 AND date = $2;

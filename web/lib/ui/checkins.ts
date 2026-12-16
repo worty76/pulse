@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { usePutCheckin } from '../api/hooks';
 import type { Checkin, DayItem } from '../api/client';
 
-const isEmpty = (c: Checkin) => !c.done && (c.value == null || c.value === 0) && !c.note && !c.detail;
+const isEmpty = (c: Checkin) => !c.done && (c.value == null || c.value === 0) && !c.note && !c.detail && !c.focus;
 
 /** Check-in writes for one date, with the toggle and stepper rules of the prototype. */
 export function useCheckinWriter(date: string | undefined) {

@@ -90,8 +90,8 @@ func (s *Store) UpdateGoal(ctx context.Context, id string, in domain.GoalInput) 
 	return goalFrom(row), nil
 }
 
-func checkinFrom(done bool, value *float64, note string, detail []byte) domain.Checkin {
-	return domain.Checkin{Done: done, Value: value, Note: note, Detail: detail}
+func checkinFrom(done bool, value *float64, note string, detail []byte, focus int32) domain.Checkin {
+	return domain.Checkin{Done: done, Value: value, Note: note, Detail: detail, Focus: int(focus)}
 }
 
 func (s *Store) UpsertCheckin(ctx context.Context, activityID, date string, c domain.Checkin) (domain.Checkin, error) {
@@ -100,13 +100,13 @@ func (s *Store) UpsertCheckin(ctx context.Context, activityID, date string, c do
 		detail = c.Detail
 	}
 	r, err := s.q.UpsertCheckin(ctx, db.UpsertCheckinParams{
-		ActivityID: activityID, Date: toDate(date), Done: c.Done, Value: c.Value, Note: c.Note, Detail: detail,
+		ActivityID: activityID, Date: toDate(date), Done: c.Done, Value: c.Value, Note: c.Note, Detail: detail, Focus: int32(c.Focus),
 	})
 	if err != nil {
 		return domain.Checkin{}, wrap("upsert checkin", mapErr(err))
 	}
 	s.invalidateSnapshot()
-	return checkinFrom(r.Done, r.Value, r.Note, r.Detail), nil
+	return checkinFrom(r.Done, r.Value, r.Note, r.Detail, r.Focus), nil
 }
 
 func (s *Store) DeleteCheckin(ctx context.Context, activityID, date string) error {

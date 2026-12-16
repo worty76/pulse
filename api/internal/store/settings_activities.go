@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/pulse/pulse/api/internal/domain"
@@ -23,6 +24,35 @@ func (s *Store) UpdateSettings(ctx context.Context, in domain.Settings) (domain.
 		return domain.Settings{}, wrap("update settings", mapErr(err))
 	}
 	return domain.Settings{Name: r.Name, Theme: r.Theme, Timezone: r.Timezone, WeekStart: r.WeekStart}, nil
+}
+
+func (s *Store) FocusFx(ctx context.Context) (domain.FocusFx, error) {
+	raw, err := s.q.GetFocusFx(ctx)
+	if err != nil {
+		return domain.FocusFx{}, wrap("get focus fx", mapErr(err))
+	}
+	fx, err := domain.ParseFocusFx(raw)
+	if err != nil {
+		// Corrupted JSON in storage never breaks the UI: fall back to defaults.
+		return domain.DefaultFocusFx(), nil
+	}
+	return fx, nil
+}
+
+func (s *Store) UpdateFocusFx(ctx context.Context, in domain.FocusFx) (domain.FocusFx, error) {
+	b, err := json.Marshal(in)
+	if err != nil {
+		return domain.FocusFx{}, wrap("marshal focus fx", err)
+	}
+	raw, err := s.q.UpdateFocusFx(ctx, b)
+	if err != nil {
+		return domain.FocusFx{}, wrap("update focus fx", mapErr(err))
+	}
+	fx, err := domain.ParseFocusFx(raw)
+	if err != nil {
+		return domain.DefaultFocusFx(), nil
+	}
+	return fx, nil
 }
 
 func activityFrom(a db.Activity, gaps []stats.Gap) domain.Activity {

@@ -4,27 +4,49 @@ import { addDays } from '../lib/stats';
 import { useCreateActivity, useDay } from '../lib/api/hooks';
 import { useCheckinWriter } from '../lib/ui/checkins';
 import { CATS, fmt } from '../lib/ui/format';
+import { formatFocusMinutes } from '../lib/focus';
 import type { Day, DayItem } from '../lib/api/client';
 import { useUi } from './app-context';
 import { CatDot, Check, Empty, Icon, Section, Stepper } from './ui';
 import { LoadError, Loading } from './states';
 
-function Row({ it, date }: { it: DayItem; date: string }) {
+function Row({ it, date, isToday }: { it: DayItem; date: string; isToday: boolean }) {
   const ui = useUi();
   const w = useCheckinWriter(date);
   const a = it.activity, e = it.checkin;
   const val = e?.value ?? 0;
+  const focusLabel = formatFocusMinutes(e?.focus);
+  const flashed = ui.focus.flash === a.id;
   return (
-    <li className={'row' + (it.done ? ' done' : '')}>
+    <li className={'row' + (it.done ? ' done' : '') + (flashed ? ' just' : '')} data-hid={a.id} data-date={date}>
       <Check h={a} done={it.done} value={val} onToggle={() => w.toggle(it)} />
       <button className="main-b" onClick={() => ui.openDrawer(a.id)} aria-label={'Open details: ' + a.name}>
         <span className="nm">{a.name}</span>
         <span className="ds">{a.type === 'observation' && e?.note ? e.note : a.description}</span>
       </button>
       <div className="meta">
+        {focusLabel ? <span className="st fx-min" title={`${Math.round((e?.focus ?? 0) / 60)} min focused`}>{focusLabel}</span> : null}
         {it.streak >= 3 ? <span className="st" title={it.streak + ' day streak'}>{it.streak}d</span> : null}
         {a.type === 'measurable' ? <Stepper h={a} value={val} onChange={(v) => w.setValue(it, v)} /> : null}
         {a.type === 'observation' && e?.value != null ? <span>{fmt.num(e.value)} <span className="st">{a.unit}</span></span> : null}
+        {isToday && !it.done ? (
+          <button
+            type="button"
+            className="ib fx-row-btn"
+            aria-label={'Focus on ' + a.name}
+            title="Start focus  F"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              ui.focus.start(a.id, {
+                el: ev.currentTarget.closest<HTMLElement>('[data-hid]') ?? ev.currentTarget,
+                x: ev.clientX || undefined,
+                y: ev.clientY || undefined,
+              });
+            }}
+          >
+            <Icon n="focus" s={15} />
+          </button>
+        ) : null}
       </div>
     </li>
   );
@@ -110,7 +132,24 @@ export function Today() {
         <h1 className="display">{headline(day)}</h1>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
           <p className="lede">{sub}</p>
-          <span className="status" style={{ marginLeft: 'auto' }}><i className={'pdot' + (pr.done > 0 || isToday ? ' live' : '')} />{future ? 'Planned' : isToday ? 'Live' : 'Archived'} · {pr.done} of {pr.total}</span>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {isToday && left.length > 0 ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={(ev) =>
+                  ui.focus.start(left[0].activity.id, {
+                    el: ev.currentTarget,
+                    x: ev.clientX || undefined,
+                    y: ev.clientY || undefined,
+                  })
+                }
+              >
+                <Icon n="focus" s={14} /> Start focus <kbd>F</kbd>
+              </button>
+            ) : null}
+            <span className="status"><i className={'pdot' + (pr.done > 0 || isToday ? ' live' : '')} />{future ? 'Planned' : isToday ? 'Live' : 'Archived'} · {pr.done} of {pr.total}</span>
+          </div>
         </div>
       </header>
       <div className="ov">
@@ -128,7 +167,7 @@ export function Today() {
       {groups.map(([c, l]) => (
         <div key={c}>
           <Section label={<span style={{ display: 'inline-flex', gap: 9, alignItems: 'center' }}><CatDot c={c} />{c}</span>} count={`${l.filter((i) => i.done).length} / ${l.length}`} />
-          <ul className="list">{l.map((it) => <Row key={it.activity.id} it={it} date={date} />)}</ul>
+          <ul className="list">{l.map((it) => <Row key={it.activity.id} it={it} date={date} isToday={isToday} />)}</ul>
         </div>
       ))}
     </div>

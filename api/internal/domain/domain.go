@@ -43,6 +43,7 @@ type Checkin struct {
 	Value  *float64        `json:"value"`
 	Note   string          `json:"note,omitempty"`
 	Detail json.RawMessage `json:"detail,omitempty"`
+	Focus  int             `json:"focus,omitempty"`
 }
 
 type Goal struct {

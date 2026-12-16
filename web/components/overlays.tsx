@@ -3,7 +3,9 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { addDays } from '../lib/stats';
 import { useActivities, useDay, useGoals, useUpdateSettings } from '../lib/api/hooks';
 import { useCheckinWriter } from '../lib/ui/checkins';
+import { PRESET_CALM, PRESET_CINEMATIC } from '../lib/focus';
 import { useUi } from './app-context';
+import { FocusSettings } from './focus';
 import { Modal, Seg } from './ui';
 
 type Cmd = { g: string; label: string; hint?: string; run: () => void };
@@ -35,6 +37,12 @@ export function Palette({ onClose }: { onClose: () => void }) {
     c.push({ g: 'App', label: dark ? 'Switch to light theme' : 'Switch to dark theme', hint: 'T', run: ui.toggleTheme },
       { g: 'App', label: 'Settings', run: () => ui.openModal({ type: 'settings' }) },
       { g: 'App', label: 'Keyboard shortcuts', hint: '?', run: () => ui.openModal({ type: 'keys' }) });
+    ui.focus.eligible.forEach((it) => c.push({ g: 'Focus', label: 'Focus on: ' + it.activity.name, hint: 'F', run: () => ui.focus.start(it.activity.id) }));
+    c.push(
+      { g: 'Focus', label: 'Focus: Calm', run: () => { ui.setFocusFx({ ...PRESET_CALM }); ui.toast('Focus preset: Calm'); } },
+      { g: 'Focus', label: 'Focus: Cinematic', run: () => { ui.setFocusFx({ ...PRESET_CINEMATIC }); ui.toast('Focus preset: Cinematic'); } },
+      { g: 'Focus', label: 'Focus: toggle sound', run: () => { const next = !ui.focusFx.sound; ui.setFocusFx({ ...ui.focusFx, sound: next, preset: 'custom' }); ui.toast(next ? 'Focus sound on' : 'Focus sound muted'); } },
+    );
     day?.items.forEach((it) => c.push({ g: 'Check off', label: (it.done ? 'Undo: ' : 'Complete: ') + it.activity.name, run: () => w.toggle(it) }));
     acts.filter((a) => !a.once && a.status === 'active').forEach((a) => c.push({ g: 'Open habit', label: a.name, run: () => ui.nav('/habits/' + a.id) }));
     goals.forEach((g) => c.push({ g: 'Open goal', label: g.title, run: () => ui.nav('/goals/' + g.id) }));
@@ -84,31 +92,62 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const ui = useUi();
   const update = useUpdateSettings();
   const s = ui.settings;
+  const [tab, setTab] = useState<'general' | 'focus'>('general');
   const [name, setName] = useState(s?.name ?? '');
   const lab = { display: 'block', font: '500 11px var(--mono)', letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--fg2)', marginBottom: 7 } as const;
   const zones = s && !ZONES.includes(s.timezone) ? [s.timezone, ...ZONES] : ZONES;
   const save = () => { if (s && name.trim() !== s.name) update.mutate({ name: name.trim() }); };
   if (!s) return null;
   return (
-    <Modal title="Settings" onClose={() => { save(); onClose(); }} footer={<button className="btn pri" onClick={() => { save(); onClose(); }}>Done</button>}>
-      <label className="fld"><span>Your name</span><input data-autofocus className="in" value={name} onChange={(e) => setName(e.target.value)} onBlur={save} /></label>
-      <div className="fld"><span style={lab}>Theme</span>
-        <Seg label="Theme" value={s.theme} onChange={(v) => update.mutate({ theme: v })} options={[{ v: 'dark', label: 'Dark' }, { v: 'light', label: 'Light' }]} /></div>
-      <label className="fld"><span>Time zone</span>
-        <select className="in" value={s.timezone} onChange={(e) => update.mutate({ timezone: e.target.value })}>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
-      <div className="fld" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn" onClick={() => { onClose(); ui.openModal({ type: 'keys' }); }}>Keyboard shortcuts</button></div>
-      <p style={{ color: 'var(--fg3)', fontSize: 13, marginTop: 18 }}>PULSE stores everything in the database you run it with. Days roll over at midnight in the time zone above.</p>
+    <Modal title="Settings" width={560} onClose={() => { save(); onClose(); }} footer={<button className="btn pri" onClick={() => { save(); onClose(); }}>Done</button>}>
+      <div style={{ marginBottom: 18 }}>
+        <Seg label="Settings section" value={tab} onChange={setTab} options={[{ v: 'general', label: 'General' }, { v: 'focus', label: 'Focus' }]} />
+      </div>
+      {tab === 'general' ? (
+        <>
+          <label className="fld"><span>Your name</span><input data-autofocus className="in" value={name} onChange={(e) => setName(e.target.value)} onBlur={save} /></label>
+          <div className="fld"><span style={lab}>Theme</span>
+            <Seg label="Theme" value={s.theme} onChange={(v) => update.mutate({ theme: v })} options={[{ v: 'dark', label: 'Dark' }, { v: 'light', label: 'Light' }]} /></div>
+          <label className="fld"><span>Time zone</span>
+            <select className="in" value={s.timezone} onChange={(e) => update.mutate({ timezone: e.target.value })}>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
+          <div className="fld" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn" onClick={() => { onClose(); ui.openModal({ type: 'keys' }); }}>Keyboard shortcuts</button></div>
+          <p style={{ color: 'var(--fg3)', fontSize: 13, marginTop: 18 }}>PULSE stores everything in the database you run it with. Days roll over at midnight in the time zone above.</p>
+        </>
+      ) : (
+        <FocusSettings fx={ui.focusFx} onChange={ui.setFocusFx} />
+      )}
     </Modal>
   );
 }
 
-const KEYS = [['⌘ K', 'Command palette'], ['1 – 6', 'Go to a screen'], ['N', 'New activity, habit, goal or entry'], ['[  ]', 'Previous or next day'], ['T', 'Switch theme'], ['?', 'This list'], ['Esc', 'Close anything']];
+const KEYS = [
+  ['⌘ K', 'Command palette'],
+  ['1 – 6', 'Go to a screen'],
+  ['N', 'New activity, habit, goal or entry'],
+  ['F', 'Start Focus mode (Today)'],
+  ['[  ]', 'Previous or next day'],
+  ['T', 'Switch theme'],
+  ['?', 'This list'],
+  ['Esc', 'Close anything'],
+];
+const FOCUS_KEYS = [
+  ['Space', 'Pause or resume'],
+  ['D / Enter', 'Finish session'],
+  ['T', 'Cycle session target'],
+  ['M', 'Toggle Focus sound'],
+  ['S', 'Focus Style popover'],
+  ['Z', 'Undo completion (on Done)'],
+  ['N', 'Next habit (on Done)'],
+  ['Esc', 'Leave Focus'],
+];
 export function Keys({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Keyboard shortcuts" width={460} onClose={onClose}>
+    <Modal title="Keyboard shortcuts" width={480} onClose={onClose}>
       <div data-autofocus tabIndex={-1}>
-        {KEYS.map(([k, d]) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line)' }}><span>{d}</span><kbd>{k}</kbd></div>)}
+        {KEYS.map(([k, d]) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--line)' }}><span>{d}</span><kbd>{k}</kbd></div>)}
+        <div className="eyebrow" style={{ marginTop: 18, marginBottom: 6 }}>Inside Focus</div>
+        {FOCUS_KEYS.map(([k, d]) => <div key={'f-' + k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--line)' }}><span>{d}</span><kbd>{k}</kbd></div>)}
       </div>
     </Modal>
   );

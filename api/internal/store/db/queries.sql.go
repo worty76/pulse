@@ -422,7 +422,7 @@ func (q *Queries) ListActivities(ctx context.Context) ([]Activity, error) {
 }
 
 const listCheckins = `-- name: ListCheckins :many
-SELECT activity_id, date, done, value, note, detail FROM checkins
+SELECT activity_id, date, done, value, note, detail, focus FROM checkins
 `
 
 type ListCheckinsRow struct {
@@ -432,6 +432,7 @@ type ListCheckinsRow struct {
 	Value      *float64
 	Note       string
 	Detail     []byte
+	Focus      int32
 }
 
 func (q *Queries) ListCheckins(ctx context.Context) ([]ListCheckinsRow, error) {
@@ -450,6 +451,7 @@ func (q *Queries) ListCheckins(ctx context.Context) ([]ListCheckinsRow, error) {
 			&i.Value,
 			&i.Note,
 			&i.Detail,
+			&i.Focus,
 		); err != nil {
 			return nil, err
 		}
@@ -462,7 +464,7 @@ func (q *Queries) ListCheckins(ctx context.Context) ([]ListCheckinsRow, error) {
 }
 
 const listCheckinsOn = `-- name: ListCheckinsOn :many
-SELECT activity_id, date, done, value, note, detail FROM checkins WHERE date = $1
+SELECT activity_id, date, done, value, note, detail, focus FROM checkins WHERE date = $1
 `
 
 type ListCheckinsOnRow struct {
@@ -472,6 +474,7 @@ type ListCheckinsOnRow struct {
 	Value      *float64
 	Note       string
 	Detail     []byte
+	Focus      int32
 }
 
 func (q *Queries) ListCheckinsOn(ctx context.Context, date pgtype.Date) ([]ListCheckinsOnRow, error) {
@@ -490,6 +493,7 @@ func (q *Queries) ListCheckinsOn(ctx context.Context, date pgtype.Date) ([]ListC
 			&i.Value,
 			&i.Note,
 			&i.Detail,
+			&i.Focus,
 		); err != nil {
 			return nil, err
 		}
@@ -805,12 +809,35 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 	return i, err
 }
 
+const getFocusFx = `-- name: GetFocusFx :one
+SELECT focus_fx FROM settings WHERE id = 1
+`
+
+func (q *Queries) GetFocusFx(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getFocusFx)
+	var focus_fx []byte
+	err := row.Scan(&focus_fx)
+	return focus_fx, err
+}
+
+const updateFocusFx = `-- name: UpdateFocusFx :one
+UPDATE settings SET focus_fx = $1 WHERE id = 1
+RETURNING focus_fx
+`
+
+func (q *Queries) UpdateFocusFx(ctx context.Context, focusFx []byte) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateFocusFx, focusFx)
+	var focus_fx []byte
+	err := row.Scan(&focus_fx)
+	return focus_fx, err
+}
+
 const upsertCheckin = `-- name: UpsertCheckin :one
-INSERT INTO checkins (activity_id, date, done, value, note, detail)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO checkins (activity_id, date, done, value, note, detail, focus)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (activity_id, date) DO UPDATE
-SET done = EXCLUDED.done, value = EXCLUDED.value, note = EXCLUDED.note, detail = EXCLUDED.detail, updated_at = now()
-RETURNING activity_id, date, done, value, note, detail
+SET done = EXCLUDED.done, value = EXCLUDED.value, note = EXCLUDED.note, detail = EXCLUDED.detail, focus = EXCLUDED.focus, updated_at = now()
+RETURNING activity_id, date, done, value, note, detail, focus
 `
 
 type UpsertCheckinParams struct {
@@ -820,6 +847,7 @@ type UpsertCheckinParams struct {
 	Value      *float64
 	Note       string
 	Detail     []byte
+	Focus      int32
 }
 
 type UpsertCheckinRow struct {
@@ -829,6 +857,7 @@ type UpsertCheckinRow struct {
 	Value      *float64
 	Note       string
 	Detail     []byte
+	Focus      int32
 }
 
 func (q *Queries) UpsertCheckin(ctx context.Context, arg UpsertCheckinParams) (UpsertCheckinRow, error) {
@@ -839,6 +868,7 @@ func (q *Queries) UpsertCheckin(ctx context.Context, arg UpsertCheckinParams) (U
 		arg.Value,
 		arg.Note,
 		arg.Detail,
+		arg.Focus,
 	)
 	var i UpsertCheckinRow
 	err := row.Scan(
@@ -848,6 +878,7 @@ func (q *Queries) UpsertCheckin(ctx context.Context, arg UpsertCheckinParams) (U
 		&i.Value,
 		&i.Note,
 		&i.Detail,
+		&i.Focus,
 	)
 	return i, err
 }

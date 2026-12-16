@@ -1,4 +1,5 @@
 import * as S from '../stats';
+import { DEFAULT_FOCUS_FX, normalizeFocusFx, type FocusFx } from '../focus';
 import type {
   Activity,
   ActivityDetail,
@@ -228,6 +229,8 @@ function buildSeedDB(): DemoDB {
 }
 
 let db: DemoDB | null = null;
+let demoFocusFx: FocusFx = { ...DEFAULT_FOCUS_FX };
+
 function getDB(): DemoDB {
   if (!db) db = buildSeedDB();
   return db;
@@ -235,6 +238,7 @@ function getDB(): DemoDB {
 
 export function resetDemoDB(): void {
   db = buildSeedDB();
+  demoFocusFx = { ...DEFAULT_FOCUS_FX };
 }
 
 function toState(d: DemoDB, today: string): S.State {
@@ -314,6 +318,15 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
   const d = getDB();
   const today = localToday();
   const s = toState(d, today);
+
+  // /settings/focus-fx
+  if (path === '/settings/focus-fx') {
+    if (method === 'GET') return jsonResp(demoFocusFx);
+    if (method === 'PUT') {
+      demoFocusFx = normalizeFocusFx(body);
+      return jsonResp(demoFocusFx);
+    }
+  }
 
   // /settings
   if (path === '/settings') {

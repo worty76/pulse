@@ -54,10 +54,25 @@ export function Drawer() {
           {goal ? <button className="tag blue" onClick={() => { ui.closeDrawer(); ui.nav('/goals/' + goal.id); }}><Icon n="goals" s={12} />{goal.title}</button> : null}
         </div>
         <Section label={date ? fmt.long(date) : ''} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16, flexWrap: 'wrap' }}>
           <Check h={a} done={item.done} value={e.value ?? 0} onToggle={() => w.toggle(item)} />
           <span style={{ fontWeight: 500 }}>{item.done ? 'Completed' : 'Not completed yet'}</span>
           {a.type === 'measurable' ? <span style={{ marginLeft: 'auto' }}><Stepper h={a} big value={e.value ?? 0} onChange={(v) => w.setValue(item, v)} /></span> : null}
+          {date === ui.today && !item.done ? (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginLeft: a.type === 'measurable' ? 0 : 'auto' }}
+              onClick={(ev) => {
+                const x = ev.clientX || undefined;
+                const y = ev.clientY || undefined;
+                ui.closeDrawer();
+                ui.focus.start(a.id, { x, y });
+              }}
+            >
+              <Icon n="focus" s={14} /> Start focus
+            </button>
+          ) : null}
         </div>
         {a.type === 'observation' ? (
           <div style={{ marginTop: 6 }}>

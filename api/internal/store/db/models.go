@@ -38,6 +38,7 @@ type Checkin struct {
 	Value      *float64
 	Note       string
 	Detail     []byte
+	Focus      int32
 	UpdatedAt  pgtype.Timestamptz
 }
 
@@ -80,4 +81,5 @@ type Setting struct {
 	Theme     string
 	Timezone  string
 	WeekStart string
+	FocusFx   []byte
 }

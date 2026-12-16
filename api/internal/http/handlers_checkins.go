@@ -42,6 +42,10 @@ func (a *app) putCheckin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "invalid_checkin", "A value cannot be negative.")
 		return
 	}
+	if in.Focus < 0 {
+		fail(w, http.StatusUnprocessableEntity, "invalid_checkin", "Focus seconds cannot be negative.")
+		return
+	}
 	c, err := a.st.UpsertCheckin(r.Context(), id, date, in)
 	if err != nil {
 		internal(w, r, err)

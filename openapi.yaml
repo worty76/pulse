@@ -332,6 +332,35 @@ paths:
                 $ref: '#/components/schemas/Settings'
         default:
           $ref: '#/components/responses/Error'
+  /settings/focus-fx:
+    get:
+      operationId: getFocusFx
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FocusFx'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putFocusFx
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FocusFx'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FocusFx'
+        default:
+          $ref: '#/components/responses/Error'
   /day/{date}/note:
     put:
       operationId: putDayNote
@@ -487,6 +516,10 @@ components:
         note:
           type: string
         detail: {}
+        focus:
+          type: integer
+          minimum: 0
+          description: Focused seconds logged on this activity for this date.
       description: Stored check-in. For a measurable activity the value against the target decides whether
         it is done; done is kept as sent.
     Activity:
@@ -805,6 +838,64 @@ components:
       - theme
       - timezone
       - weekStart
+    FocusFx:
+      type: object
+      required:
+      - preset
+      - entry
+      - field
+      - fieldIntensity
+      - pulseSpikes
+      - pointerReact
+      - timer
+      - sonar
+      - titleReveal
+      - finish
+      - holdMs
+      - doneSequence
+      - sound
+      - volume
+      - idleFade
+      - accent
+      properties:
+        preset:
+          enum: [calm, cinematic, custom]
+        entry:
+          enum: [flip, wipe, fade]
+        field:
+          enum: [off, ridgeline]
+        fieldIntensity:
+          type: number
+          minimum: 0
+          maximum: 1
+        pulseSpikes:
+          type: boolean
+        pointerReact:
+          type: boolean
+        timer:
+          enum: [static, odometer]
+        sonar:
+          type: boolean
+        titleReveal:
+          type: boolean
+        finish:
+          enum: [press, hold]
+        holdMs:
+          type: integer
+          minimum: 400
+          maximum: 1200
+        doneSequence:
+          enum: [simple, full]
+        sound:
+          type: boolean
+        volume:
+          type: number
+          minimum: 0
+          maximum: 1
+        idleFade:
+          type: boolean
+        accent:
+          enum: [lime, blue, ink]
     Progress:
       type: object
       required:

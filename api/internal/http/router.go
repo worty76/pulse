@@ -61,6 +61,8 @@ func NewRouter(c Config) http.Handler {
 
 	r.Get("/settings", a.getSettings)
 	r.Patch("/settings", a.updateSettings)
+	r.Get("/settings/focus-fx", a.getFocusFx)
+	r.Put("/settings/focus-fx", a.putFocusFx)
 
 	if c.AllowSeed {
 		r.Post("/seed", a.seed)

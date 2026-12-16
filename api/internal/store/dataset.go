@@ -70,7 +70,7 @@ func (s *Store) Import(ctx context.Context, ds Dataset) error {
 			if len(c.Detail) > 0 {
 				detail = c.Detail
 			}
-			if _, err := q.UpsertCheckin(ctx, db.UpsertCheckinParams{ActivityID: c.ActivityID, Date: toDate(c.Date), Done: c.Done, Value: c.Value, Note: c.Note, Detail: detail}); err != nil {
+			if _, err := q.UpsertCheckin(ctx, db.UpsertCheckinParams{ActivityID: c.ActivityID, Date: toDate(c.Date), Done: c.Done, Value: c.Value, Note: c.Note, Detail: detail, Focus: int32(c.Focus)}); err != nil {
 				return err
 			}
 		}

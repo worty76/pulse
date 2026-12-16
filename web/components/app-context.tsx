@@ -2,9 +2,11 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useDay, useSettings, useUpdateSettings } from '../lib/api/hooks';
+import { useDay, useFocusFx, useSettings, useUpdateFocusFx, useUpdateSettings } from '../lib/api/hooks';
 import { resetDemoDB } from '../lib/api/demo-mock';
+import { DEFAULT_FOCUS_FX, type FocusFx } from '../lib/focus';
 import type { Settings } from '../lib/api/client';
+import { useFocus, type FocusController } from './focus';
 
 export type ModalState = { type: 'palette' | 'settings' | 'keys' | 'habit' | 'goal' } | null;
 
@@ -31,6 +33,9 @@ type Ui = {
   resetDemo: () => void;
   settings: Settings | undefined;
   toggleTheme: () => void;
+  focus: FocusController;
+  focusFx: FocusFx;
+  setFocusFx: (next: FocusFx) => void;
 };
 
 const Ctx = createContext<Ui | null>(null);
@@ -48,6 +53,8 @@ function Inner({ children }: { children: ReactNode }) {
   const basePath: '/app' | '/demo' = isDemo ? '/demo' : '/app';
   const settings = useSettings().data;
   const update = useUpdateSettings();
+  const focusFx = useFocusFx().data ?? DEFAULT_FOCUS_FX;
+  const updateFocusFx = useUpdateFocusFx();
   const todayQ = useDay('today');
   const today = todayQ.data?.today;
   const [viewDate, setView] = useState<string | null>(null);
@@ -83,13 +90,18 @@ function Inner({ children }: { children: ReactNode }) {
   const toggleTheme = useCallback(() => {
     if (settings) update.mutate({ theme: settings.theme === 'dark' ? 'light' : 'dark' });
   }, [settings, update]);
+  const setFocusFx = useCallback((next: FocusFx) => {
+    updateFocusFx.mutate(next);
+  }, [updateFocusFx]);
+  const focus = useFocus(today, toast);
 
   const value = useMemo<Ui>(() => ({
     today, date: viewDate ?? today, dayKey: viewDate ?? 'today', setViewDate,
     drawer, openDrawer: setDrawer, closeDrawer: () => setDrawer(null),
     modal, openModal: setModal, closeModal: () => setModal(null),
     toast, toastMsg, quickRef, nav, basePath, isDemo, resetDemo, settings, toggleTheme,
-  }), [today, viewDate, setViewDate, drawer, modal, toast, toastMsg, nav, basePath, isDemo, resetDemo, settings, toggleTheme]);
+    focus, focusFx, setFocusFx,
+  }), [today, viewDate, setViewDate, drawer, modal, toast, toastMsg, nav, basePath, isDemo, resetDemo, settings, toggleTheme, focus, focusFx, setFocusFx]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

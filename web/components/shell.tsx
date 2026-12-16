@@ -8,6 +8,7 @@ import { Icon, Pulse } from './ui';
 import { Drawer } from './drawer';
 import { Keys, Palette, SettingsModal } from './overlays';
 import { NewGoal, NewHabit } from './forms';
+import { FocusBar, FocusMode } from './focus';
 
 export const SCREENS = [['today', 'Today'], ['goals', 'Goals'], ['habits', 'Habits'], ['history', 'History'], ['insights', 'Insights'], ['journal', 'Journal']] as const;
 const hrefOf = (base: string, k: string) => (k === 'today' ? base : base + '/' + k);
@@ -23,14 +24,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const ui = useUi();
   const { screen } = useRoute();
   const [more, setMore] = useState(false);
-  const live = useRef({ screen, modal: ui.modal, date: ui.date, today: ui.today });
-  live.current = { screen, modal: ui.modal, date: ui.date, today: ui.today };
+  const live = useRef({ screen, modal: ui.modal, date: ui.date, today: ui.today, focus: ui.focus });
+  live.current = { screen, modal: ui.modal, date: ui.date, today: ui.today, focus: ui.focus };
 
   useEffect(() => { setMore(false); window.scrollTo(0, 0); }, [screen]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      const { screen: scr, modal, date, today } = live.current;
+      const { screen: scr, modal, date, today, focus } = live.current;
+      if (focus.open) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -39,6 +41,16 @@ export function Shell({ children }: { children: ReactNode }) {
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey || modal) return;
+      if ((e.key === 'f' || e.key === 'F') && scr === 'today' && date && date === today) {
+        e.preventDefault();
+        const activeRow = document.activeElement?.closest<HTMLElement>('[data-hid]');
+        const hoverRow = document.querySelector<HTMLElement>('[data-hid]:hover');
+        const pickRow = [activeRow, hoverRow].find((el) => el && el.dataset.hid && focus.eligible.some((x) => x.activity.id === el.dataset.hid));
+        const targetId = pickRow?.dataset.hid ?? focus.eligible[0]?.activity.id;
+        if (targetId) focus.start(targetId, { el: pickRow ?? undefined });
+        else ui.toast('All habits for today are done');
+        return;
+      }
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= 6) { ui.nav('/' + (SCREENS[n - 1][0] === 'today' ? '' : SCREENS[n - 1][0])); return; }
       if (e.key === 'n' || e.key === 'N') {
@@ -79,6 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="main" id="main">
+        <FocusBar focus={ui.focus} />
         {ui.isDemo ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 16px', marginBottom: 18, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--bg-2)', fontSize: 13 }}>
             <span style={{ color: 'var(--fg-2)' }}><strong style={{ color: 'var(--lime-text)' }}>Demo mode</strong> · Interactive sample data stays in your browser</span>
@@ -116,6 +129,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {ui.modal?.type === 'habit' ? <NewHabit onClose={ui.closeModal} /> : null}
       {ui.modal?.type === 'goal' ? <NewGoal onClose={ui.closeModal} /> : null}
       {ui.toastMsg ? <div className="toast" role="status" key={ui.toastMsg.k}><Icon n="check" s={14} />{ui.toastMsg.m}</div> : null}
+      <FocusMode focus={ui.focus} fx={ui.focusFx} onUpdateFx={ui.setFocusFx} lightTheme={!dark} />
     </div>
   );
 }

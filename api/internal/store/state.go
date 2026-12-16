@@ -68,7 +68,7 @@ func (s *Store) Snapshot(ctx context.Context, today string) (*Snapshot, error) {
 	}
 	for _, r := range rows {
 		date := fromDate(r.Date)
-		c := checkinFrom(r.Done, r.Value, r.Note, r.Detail)
+		c := checkinFrom(r.Done, r.Value, r.Note, r.Detail, r.Focus)
 		if snap.Checkins[date] == nil {
 			snap.Checkins[date] = map[string]domain.Checkin{}
 			snap.State.Checkins[date] = map[string]stats.Checkin{}

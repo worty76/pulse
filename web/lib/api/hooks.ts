@@ -2,9 +2,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, unwrap, type Activity, type ActivityInput, type Checkin, type Day, type DayStatus, type GoalInput, type JournalInput, type Settings } from './client';
 import { isDone } from '../stats';
+import { normalizeFocusFx, readCachedFocusFx, writeCachedFocusFx, type FocusFx } from '../focus';
 
 const key = {
   settings: ['settings'] as const,
+  focusFx: ['focusFx'] as const,
   day: (d: string) => ['day', d] as const,
   activities: ['activities'] as const,
   activity: (id: string, d: string) => ['activity', id, d] as const,
@@ -17,6 +19,19 @@ const key = {
 
 export const useSettings = () =>
   useQuery({ queryKey: key.settings, queryFn: () => unwrap(api.GET('/settings')), staleTime: 60_000 });
+
+export const useFocusFx = () =>
+  useQuery({
+    queryKey: key.focusFx,
+    queryFn: async () => {
+      const fx = normalizeFocusFx(await unwrap(api.GET('/settings/focus-fx')));
+      writeCachedFocusFx(fx);
+      return fx;
+    },
+    initialData: () => readCachedFocusFx(),
+    initialDataUpdatedAt: 0,
+    staleTime: 60_000,
+  });
 
 /** date is a YYYY-MM-DD string, or "today" for the server's today in the user's timezone. */
 export const useDay = (date: string) =>
@@ -197,6 +212,31 @@ export function useUpdateSettings() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: key.settings });
       refreshDerived(qc);
+    },
+  });
+}
+
+export function useUpdateFocusFx() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: FocusFx) => {
+      const saved = normalizeFocusFx(await unwrap(api.PUT('/settings/focus-fx', { body })));
+      writeCachedFocusFx(saved);
+      return saved;
+    },
+    onMutate: async (next) => {
+      const norm = normalizeFocusFx(next);
+      writeCachedFocusFx(norm);
+      await qc.cancelQueries({ queryKey: key.focusFx });
+      const before = qc.getQueryData<FocusFx>(key.focusFx);
+      qc.setQueryData<FocusFx>(key.focusFx, norm);
+      return { before };
+    },
+    onError: (_e, _n, ctx) => {
+      if (ctx?.before) {
+        writeCachedFocusFx(ctx.before);
+        qc.setQueryData(key.focusFx, ctx.before);
+      }
     },
   });
 }

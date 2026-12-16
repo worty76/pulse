@@ -185,6 +185,22 @@ export interface paths {
         patch: operations["updateSettings"];
         trace?: never;
     };
+    "/settings/focus-fx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFocusFx"];
+        put: operations["putFocusFx"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/day/{date}/note": {
         parameters: {
             query?: never;
@@ -268,6 +284,7 @@ export interface components {
             value?: number | null;
             note?: string;
             detail?: unknown;
+            focus?: number;
         };
         Activity: {
             id: string;
@@ -381,6 +398,24 @@ export interface components {
             timezone: string;
             /** @enum {unknown} */
             weekStart: "monday" | "sunday";
+        };
+        FocusFx: {
+            preset: "calm" | "cinematic" | "custom";
+            entry: "flip" | "wipe" | "fade";
+            field: "off" | "ridgeline";
+            fieldIntensity: number;
+            pulseSpikes: boolean;
+            pointerReact: boolean;
+            timer: "static" | "odometer";
+            sonar: boolean;
+            titleReveal: boolean;
+            finish: "press" | "hold";
+            holdMs: number;
+            doneSequence: "simple" | "full";
+            sound: boolean;
+            volume: number;
+            idleFade: boolean;
+            accent: "lime" | "blue" | "ink";
         };
         Progress: {
             done: number;
@@ -943,6 +978,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFocusFx: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusFx"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putFocusFx: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusFx"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusFx"];
                 };
             };
             default: components["responses"]["Error"];

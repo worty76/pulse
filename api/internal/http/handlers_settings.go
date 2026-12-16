@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pulse/pulse/api/internal/domain"
 	"github.com/pulse/pulse/api/internal/seed"
 )
 
@@ -67,6 +68,29 @@ func (a *app) updateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+func (a *app) getFocusFx(w http.ResponseWriter, r *http.Request) {
+	fx, err := a.st.FocusFx(r.Context())
+	if err != nil {
+		internal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, fx)
+}
+
+func (a *app) putFocusFx(w http.ResponseWriter, r *http.Request) {
+	var raw map[string]any
+	if decode(w, r, &raw) != nil {
+		return
+	}
+	norm := domain.NormalizeFocusFx(raw)
+	fx, err := a.st.UpdateFocusFx(r.Context(), norm)
+	if err != nil {
+		internal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, fx)
 }
 
 func (a *app) seed(w http.ResponseWriter, r *http.Request) {
