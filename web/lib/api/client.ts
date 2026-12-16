@@ -1,7 +1,15 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './schema';
+import { demoFetch } from './demo-mock';
 
-export const api = createClient<paths>({ baseUrl: '/api' });
+const demoAwareFetch: typeof fetch = (input, init) => {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/demo')) {
+    return demoFetch(input, init);
+  }
+  return fetch(input, init);
+};
+
+export const api = createClient<paths>({ baseUrl: '/api', fetch: demoAwareFetch });
 
 export type Schemas = components['schemas'];
 export type Day = Schemas['Day'];

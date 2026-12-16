@@ -1,5 +1,4 @@
 'use client';
-import { useRouter } from 'next/navigation';
 import { useActivities, useActivity, useGoal, useGoals } from '../lib/api/hooks';
 import { fmt, scheduleText } from '../lib/ui/format';
 import type { GoalWithProgress } from '../lib/api/client';
@@ -13,7 +12,6 @@ const mono = { fontSize: 11.5, color: 'var(--fg2)' } as const;
 
 export function Goals() {
   const ui = useUi();
-  const router = useRouter();
   const q = useGoals();
   if (q.isError) return <LoadError error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <Loading />;
@@ -30,7 +28,7 @@ export function Goals() {
       </div>
       <div style={{ marginTop: 34, borderTop: '1px solid var(--line)' }}>
         {goals.length ? goals.map((g: GoalWithProgress) => (
-          <button key={g.id} className="goal" onClick={() => router.push('/app/goals/' + g.id)}>
+          <button key={g.id} className="goal" onClick={() => ui.nav('/goals/' + g.id)}>
             <div>
               <span className="eyebrow" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CatDot c={g.category} />{g.category}</span>
               <h2 className="gt">{g.title}</h2><p className="gd">{g.description}</p>
@@ -53,12 +51,12 @@ export function Goals() {
 }
 
 function LinkedRow({ id, name, schedule, driver }: { id: string; name: string; schedule: string; driver: boolean }) {
-  const router = useRouter();
-  const { today } = useUi();
+  const ui = useUi();
+  const { today } = ui;
   const d = useActivity(id, today ?? '').data;
   const pct = d?.consistency.pct ?? 0;
   return (
-    <button className="link-row" onClick={() => router.push('/app/habits/' + id)}>
+    <button className="link-row" onClick={() => ui.nav('/habits/' + id)}>
       <div><span className="nm">{name}</span><span className="sub">{schedule}{driver ? ' · drives the progress bar' : ''}</span></div>
       <div className="meter" title={pct + '% in 30 days'}><i style={{ width: pct + '%' }} /></div>
       <span className="mono" style={{ fontSize: 12, color: 'var(--fg2)' }}>{d ? pct + '% · 30d' : ''}</span>
@@ -68,11 +66,11 @@ function LinkedRow({ id, name, schedule, driver }: { id: string; name: string; s
 }
 
 export function GoalDetailView({ id }: { id: string }) {
-  const router = useRouter();
+  const ui = useUi();
   const q = useGoal(id);
   const acts = useActivities().data ?? [];
   if (q.isError) {
-    return <div className="page"><Empty title="Goal not found" body="It may have been removed." action={<button className="btn" onClick={() => router.push('/app/goals')}>Back to goals</button>} /></div>;
+    return <div className="page"><Empty title="Goal not found" body="It may have been removed." action={<button className="btn" onClick={() => ui.nav('/goals')}>Back to goals</button>} /></div>;
   }
   if (!q.data) return <Loading />;
   const g = q.data, p = g.progress;
@@ -87,7 +85,7 @@ export function GoalDetailView({ id }: { id: string }) {
     : g.remaining === 0 ? 'The goal is complete.' : 'Log a few days to see a projection.';
   return (
     <div className="page">
-      <button className="back" onClick={() => router.push('/app/goals')}><Icon n="left" s={14} />All goals</button>
+      <button className="back" onClick={() => ui.nav('/goals')}><Icon n="left" s={14} />All goals</button>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="eyebrow" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CatDot c={g.category} />{g.category} · started {fmt.short(g.start)}</span>
         <StatusTag st={g.status} />

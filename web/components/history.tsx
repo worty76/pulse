@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { addDays } from '../lib/stats';
 import { useDay, useHistory, useJournal, usePutDayNote } from '../lib/api/hooks';
 import { useCheckinWriter } from '../lib/ui/checkins';
@@ -16,7 +15,6 @@ const ymOf = (d: string) => ({ y: +d.slice(0, 4), m: +d.slice(5, 7) });
 
 export function History({ date }: { date: string | null }) {
   const ui = useUi();
-  const router = useRouter();
   const today = ui.today;
   const start = isDate(date) ? date : today;
   const [sel, setSel] = useState<string | undefined>(start);
@@ -24,13 +22,12 @@ export function History({ date }: { date: string | null }) {
   // The first render can come before the server has said what today is.
   if (!sel && today) { setSel(today); setYm(ymOf(today)); }
   if (!sel || !ym || !today) return <Loading />;
-  return <Month sel={sel} ym={ym} today={today} setSel={setSel} setYm={setYm} open={(d) => { ui.setViewDate(d); router.push('/app'); }} />;
+  return <Month sel={sel} ym={ym} today={today} setSel={setSel} setYm={setYm} open={(d) => { ui.setViewDate(d); ui.nav('/'); }} />;
 }
 
 type YM = { y: number; m: number };
 function Month({ sel, ym, today, setSel, setYm, open }: { sel: string; ym: YM; today: string; setSel: (d: string) => void; setYm: (v: YM) => void; open: (d: string) => void }) {
   const ui = useUi();
-  const router = useRouter();
   const hist = useHistory(monthKey(ym));
   const day = useDay(sel);
   const journal = useJournal().data ?? [];
@@ -122,7 +119,7 @@ function Month({ sel, ym, today, setSel, setYm, open }: { sel: string; ym: YM; t
           {jr.length ? (
             <>
               <Section label="Journal" />
-              {jr.map((j) => <button key={j.id} className="link-row" style={{ gridTemplateColumns: '1fr 20px' }} onClick={() => router.push('/app/journal/' + j.id)}><span className="nm">{j.title || 'Untitled'}</span><Icon n="arrow" s={14} /></button>)}
+              {jr.map((j) => <button key={j.id} className="link-row" style={{ gridTemplateColumns: '1fr 20px' }} onClick={() => ui.nav('/journal/' + j.id)}><span className="nm">{j.title || 'Untitled'}</span><Icon n="arrow" s={14} /></button>)}
             </>
           ) : null}
         </aside>

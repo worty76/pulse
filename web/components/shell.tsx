@@ -10,7 +10,7 @@ import { Keys, Palette, SettingsModal } from './overlays';
 import { NewGoal, NewHabit } from './forms';
 
 export const SCREENS = [['today', 'Today'], ['goals', 'Goals'], ['habits', 'Habits'], ['history', 'History'], ['insights', 'Insights'], ['journal', 'Journal']] as const;
-const hrefOf = (k: string) => (k === 'today' ? '/app' : '/app/' + k);
+const hrefOf = (base: string, k: string) => (k === 'today' ? base : base + '/' + k);
 
 /** The screen and id in the current URL: /app/goals/g1 is goals, g1. */
 export function useRoute() {
@@ -60,7 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [ui.toggleTheme, ui.nav, ui.setViewDate]);
 
   const NI = ({ k, label }: { k: string; label: string }) => (
-    <Link href={hrefOf(k)} className={'ni' + (screen === k ? ' on' : '')} aria-current={screen === k ? 'page' : undefined} title={label}><Icon n={k} s={19} /><span>{label}</span></Link>
+    <Link href={hrefOf(ui.basePath, k)} className={'ni' + (screen === k ? ' on' : '')} aria-current={screen === k ? 'page' : undefined} title={label}><Icon n={k} s={19} /><span>{label}</span></Link>
   );
   const dark = ui.settings?.theme !== 'light';
 
@@ -78,7 +78,19 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="avatar" aria-label="Profile and settings" onClick={() => ui.openModal({ type: 'settings' })}>{(ui.settings?.name || 'A')[0].toUpperCase()}</button>
         </div>
       </aside>
-      <main className="main" id="main">{children}</main>
+      <main className="main" id="main">
+        {ui.isDemo ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 16px', marginBottom: 18, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--bg-2)', fontSize: 13 }}>
+            <span style={{ color: 'var(--fg-2)' }}><strong style={{ color: 'var(--lime-text)' }}>Demo mode</strong> · Interactive sample data stays in your browser</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button className="btn" style={{ height: 28, padding: '0 10px', fontSize: 12 }} onClick={ui.resetDemo}>Reset demo</button>
+              <a className="btn" style={{ height: 28, padding: '0 10px', fontSize: 12 }} href="https://github.com/worty76/pulse" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+              <a className="btn" style={{ height: 28, padding: '0 10px', fontSize: 12 }} href="/">Home</a>
+            </div>
+          </div>
+        ) : null}
+        {children}
+      </main>
       <nav className="mbar" aria-label="Primary mobile">
         {SCREENS.slice(0, 4).map(([k, l]) => <NI key={k} k={k} label={l} />)}
         <button className={'ni' + (['insights', 'journal'].includes(screen) || more ? ' on' : '')} onClick={() => setMore(!more)} aria-label="More"><Icon n="more" s={19} /><span>More</span></button>
@@ -87,8 +99,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <>
           <div className="scrim" onClick={() => setMore(false)} />
           <div className="sheet">
-            <Link href="/app/insights"><Icon n="insights" />Insights</Link>
-            <Link href="/app/journal"><Icon n="journal" />Journal</Link>
+            <Link href={ui.basePath + '/insights'}><Icon n="insights" />Insights</Link>
+            <Link href={ui.basePath + '/journal'}><Icon n="journal" />Journal</Link>
             <button className="it" onClick={() => { ui.toggleTheme(); setMore(false); }}><Icon n="moon" />Switch theme</button>
             <button className="it" onClick={() => { setMore(false); ui.openModal({ type: 'settings' }); }}><Icon n="settings" />Settings</button>
           </div>

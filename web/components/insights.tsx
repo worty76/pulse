@@ -1,6 +1,6 @@
 'use client';
-import { useRouter } from 'next/navigation';
 import { useInsights } from '../lib/api/hooks';
+import { useUi } from './app-context';
 import { CATS, CAT_COLOR, DOW, MON, fmt } from '../lib/ui/format';
 import type { Insights as InsightsData } from '../lib/api/client';
 import { CatDot, Section } from './ui';
@@ -32,7 +32,7 @@ function Spark({ series, target }: { series: { scheduled: boolean; value: number
 const lvl = (c: InsightsData['heat'][number]) => (c.status === 'future' ? 'f' : c.status === 'rest' ? 'r' : c.pct >= 100 ? 'l4' : c.pct >= 70 ? 'l3' : c.pct >= 40 ? 'l2' : c.pct > 0 ? 'l1' : '');
 
 export function Insights() {
-  const router = useRouter();
+  const ui = useUi();
   const q = useInsights();
   if (q.isError) return <LoadError error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <Loading />;
@@ -94,7 +94,7 @@ export function Insights() {
         <div>
           <Section label="Habit consistency" count="30 days" />
           {habits.length === 0 ? <p className="empty-hint">No activities yet.</p> : habits.map((h) => (
-            <button key={h.id} className="bar-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => router.push('/app/habits/' + h.id)}>
+            <button key={h.id} className="bar-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => ui.nav('/habits/' + h.id)}>
               <span className="nm">{h.name}</span><div className="meter"><i style={{ width: h.consistency.pct + '%' }} /></div><span className="v">{h.consistency.pct}%</span>
             </button>
           ))}
@@ -102,7 +102,7 @@ export function Insights() {
         <div>
           <Section label="Goal progress" />
           {(ins.goals ?? []).length === 0 ? <p className="empty-hint">No goals yet.</p> : (ins.goals ?? []).map((g) => (
-            <button key={g.id} className="bar-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => router.push('/app/goals/' + g.id)}>
+            <button key={g.id} className="bar-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => ui.nav('/goals/' + g.id)}>
               <span className="nm">{g.title}</span><div className="meter"><i style={{ width: g.progress.pct + '%', background: 'var(--blue)' }} /></div><span className="v">{g.progress.pct}%</span>
             </button>
           ))}

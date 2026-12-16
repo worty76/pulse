@@ -1,8 +1,9 @@
 'use client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useDay, useSettings, useUpdateSettings } from '../lib/api/hooks';
+import { resetDemoDB } from '../lib/api/demo-mock';
 import type { Settings } from '../lib/api/client';
 
 export type ModalState = { type: 'palette' | 'settings' | 'keys' | 'habit' | 'goal' } | null;
@@ -25,6 +26,9 @@ type Ui = {
   toastMsg: { m: string; k: number } | null;
   quickRef: RefObject<HTMLInputElement | null>;
   nav: (path: string) => void;
+  basePath: '/app' | '/demo';
+  isDemo: boolean;
+  resetDemo: () => void;
   settings: Settings | undefined;
   toggleTheme: () => void;
 };
@@ -38,6 +42,10 @@ export const useUi = () => {
 
 function Inner({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const qc = useQueryClient();
+  const isDemo = pathname.startsWith('/demo');
+  const basePath: '/app' | '/demo' = isDemo ? '/demo' : '/app';
   const settings = useSettings().data;
   const update = useUpdateSettings();
   const todayQ = useDay('today');
@@ -56,12 +64,21 @@ function Inner({ children }: { children: ReactNode }) {
     try { localStorage.setItem('pulse.theme', settings.theme); } catch { /* storage unavailable */ }
   }, [settings]);
 
-  const nav = useCallback((p: string) => { setModal(null); router.push(p === '/' ? '/app' : '/app' + p); }, [router]);
+  const nav = useCallback((p: string) => { setModal(null); router.push(p === '/' ? basePath : basePath + p); }, [router, basePath]);
   const toast = useCallback((m: string) => {
     setToast({ m, k: Math.random() });
     clearTimeout(tt.current);
     tt.current = setTimeout(() => setToast(null), 2400);
   }, []);
+  const resetDemo = useCallback(() => {
+    if (!isDemo) return;
+    resetDemoDB();
+    setView(null);
+    setDrawer(null);
+    setModal(null);
+    qc.invalidateQueries();
+    toast('Demo data reset');
+  }, [isDemo, qc, toast]);
   const setViewDate = useCallback((d: string) => setView(d === today ? null : d), [today]);
   const toggleTheme = useCallback(() => {
     if (settings) update.mutate({ theme: settings.theme === 'dark' ? 'light' : 'dark' });
@@ -71,8 +88,8 @@ function Inner({ children }: { children: ReactNode }) {
     today, date: viewDate ?? today, dayKey: viewDate ?? 'today', setViewDate,
     drawer, openDrawer: setDrawer, closeDrawer: () => setDrawer(null),
     modal, openModal: setModal, closeModal: () => setModal(null),
-    toast, toastMsg, quickRef, nav, settings, toggleTheme,
-  }), [today, viewDate, setViewDate, drawer, modal, toast, toastMsg, nav, settings, toggleTheme]);
+    toast, toastMsg, quickRef, nav, basePath, isDemo, resetDemo, settings, toggleTheme,
+  }), [today, viewDate, setViewDate, drawer, modal, toast, toastMsg, nav, basePath, isDemo, resetDemo, settings, toggleTheme]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

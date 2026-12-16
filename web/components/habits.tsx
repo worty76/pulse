@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useActivities, useActivity, useGoals, useSetStatus, useUpdateActivity } from '../lib/api/hooks';
 import { useDebouncedEffect } from '../lib/ui/checkins';
 import { CATS, TYPES, fmt, scheduleText, targetText, type ActivityType } from '../lib/ui/format';
@@ -21,7 +20,6 @@ const toInput = (a: Activity): ActivityInput => ({
 
 export function Habits({ id }: { id: string | null }) {
   const ui = useUi();
-  const router = useRouter();
   const q = useActivities();
   const [tab, setTab] = useState<Tab>('active');
   const all = (q.data ?? []).filter((h) => !h.once);
@@ -49,7 +47,7 @@ export function Habits({ id }: { id: string | null }) {
           <Seg<Tab> label="Status" value={tab} onChange={setTab} options={[{ v: 'active', label: `Active ${counts('active')}` }, { v: 'paused', label: `Paused ${counts('paused')}` }, { v: 'archived', label: `Archived ${counts('archived')}` }]} />
           <div style={{ marginTop: 14 }}>
             {list.length ? list.map((h) => (
-              <button key={h.id} className={'hi ' + h.status + (sel?.id === h.id ? ' on' : '')} onClick={() => router.push('/app/habits/' + h.id)}>
+              <button key={h.id} className={'hi ' + h.status + (sel?.id === h.id ? ' on' : '')} onClick={() => ui.nav('/habits/' + h.id)}>
                 <span className="ty" title={TYPES[h.type as ActivityType].label}>{GLYPH[h.type]}</span>
                 <div><span className="t">{h.name}</span><span className="s">{scheduleText(h)} · {targetText(h)}</span></div>
               </button>

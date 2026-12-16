@@ -23,8 +23,8 @@ export function NewEntry() {
     if (started.current) return; // strict mode runs effects twice; one entry is enough
     started.current = true;
     create.mutate({ title: '', body: '' }, {
-      onSuccess: (j) => router.replace('/app/journal/' + j.id),
-      onError: (e) => { ui.toast(e.message); router.replace('/app/journal'); },
+      onSuccess: (j) => router.replace(ui.basePath + '/journal/' + j.id),
+      onError: (e) => { ui.toast(e.message); router.replace(ui.basePath + '/journal'); },
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Loading />;
@@ -32,7 +32,6 @@ export function NewEntry() {
 
 export function Journal({ id }: { id: string | null }) {
   const ui = useUi();
-  const router = useRouter();
   const q = useJournal();
   const [search, setSearch] = useState('');
   if (q.isError) return <LoadError error={q.error} retry={() => q.refetch()} />;
@@ -45,18 +44,18 @@ export function Journal({ id }: { id: string | null }) {
     <div className="page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, flexWrap: 'wrap' }}>
         <div><span className="eyebrow">{q.data.length} {q.data.length === 1 ? 'entry' : 'entries'}</span><h1 className="display" style={{ fontSize: 'clamp(40px,5.4vw,64px)' }}>Journal</h1></div>
-        <button className="btn pri" onClick={() => router.push('/app/journal/new')}><Icon n="plus" s={15} w={2} />New entry <kbd style={kbdOnPrimary}>N</kbd></button>
+        <button className="btn pri" onClick={() => ui.nav('/journal/new')}><Icon n="plus" s={15} w={2} />New entry <kbd style={kbdOnPrimary}>N</kbd></button>
       </div>
       <div className="jr">
         <div className="jl">
           <input className="in" placeholder="Search entries" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search entries" style={{ marginBottom: 8 }} />
           {list.length ? list.map((j) => (
-            <button key={j.id} className={'je' + (cur?.id === j.id ? ' on' : '')} onClick={() => router.push('/app/journal/' + j.id)}>
+            <button key={j.id} className={'je' + (cur?.id === j.id ? ' on' : '')} onClick={() => ui.nav('/journal/' + j.id)}>
               <span className="eyebrow">{fmt.short(j.date)} {j.date.slice(0, 4)}</span><span className="t">{j.title || 'Untitled'}</span><span className="x">{j.body || 'Empty entry'}</span>
             </button>
           )) : <p style={{ color: 'var(--fg2)', padding: 14 }}>{search ? 'Nothing matches that search.' : 'No entries yet.'}</p>}
         </div>
-        {cur ? <Editor key={cur.id} entry={cur} today={ui.today} /> : <Empty title={id ? 'Entry not found' : 'Start writing'} body={id ? 'It may have been deleted.' : 'Notes, observations, what you learned. A few lines is enough.'} action={<button className="btn pri" onClick={() => router.push('/app/journal/new')}>New entry</button>} />}
+        {cur ? <Editor key={cur.id} entry={cur} today={ui.today} /> : <Empty title={id ? 'Entry not found' : 'Start writing'} body={id ? 'It may have been deleted.' : 'Notes, observations, what you learned. A few lines is enough.'} action={<button className="btn pri" onClick={() => ui.nav('/journal/new')}>New entry</button>} />}
       </div>
     </div>
   );
@@ -64,7 +63,6 @@ export function Journal({ id }: { id: string | null }) {
 
 function Editor({ entry, today }: { entry: JournalEntry; today?: string }) {
   const ui = useUi();
-  const router = useRouter();
   const goals = useGoals().data ?? [];
   const habits = (useActivities().data ?? []).filter((h) => !h.once);
   const { update, remove } = useJournalWrites();
@@ -101,7 +99,7 @@ function Editor({ entry, today }: { entry: JournalEntry; today?: string }) {
   const del = () => {
     if (!sure) return setSure(true);
     gone.current = true;
-    remove.mutate(entry.id, { onSuccess: () => { router.push('/app/journal'); ui.toast('Entry deleted'); }, onError: (e) => { gone.current = false; ui.toast(e.message); } });
+    remove.mutate(entry.id, { onSuccess: () => { ui.nav('/journal'); ui.toast('Entry deleted'); }, onError: (e) => { gone.current = false; ui.toast(e.message); } });
   };
 
   return (
