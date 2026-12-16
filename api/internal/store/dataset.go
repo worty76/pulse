@@ -30,7 +30,7 @@ type Dataset struct {
 // week start of the existing settings are kept.
 func (s *Store) Import(ctx context.Context, ds Dataset) error {
 	base := time.Now().UTC().Truncate(time.Millisecond)
-	return wrap("import", s.tx(ctx, func(q *db.Queries) error {
+	err := wrap("import", s.tx(ctx, func(q *db.Queries) error {
 		if err := q.WipeAll(ctx); err != nil {
 			return err
 		}
@@ -89,4 +89,8 @@ func (s *Store) Import(ctx context.Context, ds Dataset) error {
 		}
 		return nil
 	}))
+	if err == nil {
+		s.invalidateSnapshot()
+	}
+	return err
 }

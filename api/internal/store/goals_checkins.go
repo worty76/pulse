@@ -65,6 +65,7 @@ func (s *Store) CreateGoal(ctx context.Context, in domain.GoalInput, start strin
 	if err != nil {
 		return GoalRow{}, wrap("create goal", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return goalFrom(row), nil
 }
 
@@ -85,6 +86,7 @@ func (s *Store) UpdateGoal(ctx context.Context, id string, in domain.GoalInput) 
 	if err != nil {
 		return GoalRow{}, wrap("update goal", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return goalFrom(row), nil
 }
 
@@ -103,11 +105,16 @@ func (s *Store) UpsertCheckin(ctx context.Context, activityID, date string, c do
 	if err != nil {
 		return domain.Checkin{}, wrap("upsert checkin", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return checkinFrom(r.Done, r.Value, r.Note, r.Detail), nil
 }
 
 func (s *Store) DeleteCheckin(ctx context.Context, activityID, date string) error {
-	return wrap("delete checkin", s.q.DeleteCheckin(ctx, db.DeleteCheckinParams{ActivityID: activityID, Date: toDate(date)}))
+	if err := s.q.DeleteCheckin(ctx, db.DeleteCheckinParams{ActivityID: activityID, Date: toDate(date)}); err != nil {
+		return wrap("delete checkin", err)
+	}
+	s.invalidateSnapshot()
+	return nil
 }
 
 // DayNote returns the note for a date, or "" when there is none.

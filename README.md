@@ -157,7 +157,6 @@ api/               Go 1.24 HTTP API (chi, pgx, sqlc, embedded goose migrations)
 web/               Next.js 15 App Router frontend (React 19, TanStack Query)
 openapi.yaml       API contract (source of truth for generated TypeScript types)
 docs/              Design notes and screenshots
-reference/         Design system tokens and standalone HTML prototype
 scripts/           Browser E2E and screenshot verification scripts
 ```
 

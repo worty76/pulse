@@ -50,17 +50,23 @@ API_ORIGIN=http://127.0.0.1:8080 npm run dev
 
 ## Checks Before Opening a PR
 
-Run all checks locally and make sure they pass:
+Run all checks locally and make sure they pass (or use `make check` from the repo root):
 
 ```sh
-# Go formatting & tests
-cd api && gofmt -l . && go test -race ./...
+# Everything (requires Postgres for API integration tests)
+make check
 
-# Web typecheck, unit tests & production build
+# Or individually:
+cd api && gofmt -l . && go vet ./... && go test -race ./...
 cd ../web && npm run typecheck && npm test && npm run build
 ```
 
 Also verify empty-database states (no habits, no goals, no check-ins) so no page crashes on null or empty API responses.
+
+## Architecture Notes
+
+- **Snapshot caching:** `Store.Snapshot` in `api/internal/store/state.go` caches the read-only state per calendar day and invalidates on any write (`CreateActivity`, `UpdateActivity`, `SetStatus`, `CreateGoal`, `UpdateGoal`, `UpsertCheckin`, `DeleteCheckin`, `Import`, `Reset`). If you add a new write method that mutates activities, gaps, goals, or check-ins, call `s.invalidateSnapshot()` after it succeeds.
+- **Landing page:** The public landing page at `/` is served statically from `web/lib/landing.html` via `web/app/route.ts`. Keep it free of authenticated API calls so reverse-proxy auth can protect `/app` and `/api` independently.
 
 ## Pull Request Guidelines
 

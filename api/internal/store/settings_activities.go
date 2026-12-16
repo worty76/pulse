@@ -88,6 +88,7 @@ func (s *Store) CreateActivity(ctx context.Context, in domain.ActivityInput, sta
 	if err != nil {
 		return domain.Activity{}, wrap("insert activity", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return activityFrom(r, nil), nil
 }
 
@@ -99,6 +100,7 @@ func (s *Store) UpdateActivity(ctx context.Context, id string, in domain.Activit
 	if err != nil {
 		return domain.Activity{}, wrap("update activity", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return s.Activity(ctx, r.ID)
 }
 
@@ -128,5 +130,6 @@ func (s *Store) SetStatus(ctx context.Context, id, status, today string) (domain
 	if err != nil {
 		return domain.Activity{}, wrap("set status", mapErr(err))
 	}
+	s.invalidateSnapshot()
 	return s.Activity(ctx, id)
 }

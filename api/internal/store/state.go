@@ -23,7 +23,20 @@ type Snapshot struct {
 	Checkins   map[string]map[string]domain.Checkin // date -> activity id -> check-in
 }
 
+// Snapshot returns a read-only view of all state needed for derived stats.
+// Results are cached per calendar day and invalidated on any write so repeated
+// reads avoid scanning the full check-in history. Callers must not mutate the
+// returned Snapshot.
 func (s *Store) Snapshot(ctx context.Context, today string) (*Snapshot, error) {
+	s.mu.RLock()
+	if s.snapCache != nil && s.snapToday == today {
+		cached := s.snapCache
+		s.mu.RUnlock()
+		return cached, nil
+	}
+	gen := s.snapGen
+	s.mu.RUnlock()
+
 	acts, err := s.Activities(ctx)
 	if err != nil {
 		return nil, err
@@ -63,5 +76,11 @@ func (s *Store) Snapshot(ctx context.Context, today string) (*Snapshot, error) {
 		snap.Checkins[date][r.ActivityID] = c
 		snap.State.Checkins[date][r.ActivityID] = stats.Checkin{Done: r.Done, Value: r.Value, Note: r.Note}
 	}
+	s.mu.Lock()
+	if s.snapGen == gen {
+		s.snapToday = today
+		s.snapCache = snap
+	}
+	s.mu.Unlock()
 	return snap, nil
 }

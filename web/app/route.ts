@@ -1,10 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { NextResponse } from 'next/server';
-import { LANDING_HTML } from '../lib/landing-html';
 
 export const dynamic = 'force-static';
 
+const landingHtml = fs.readFileSync(
+  path.join(process.cwd(), 'lib', 'landing.html'),
+  'utf8',
+);
+
 export function GET() {
-  return new NextResponse(LANDING_HTML, {
+  return new NextResponse(landingHtml, {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 }

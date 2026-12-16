@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -35,6 +36,21 @@ var (
 type Store struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
+
+	// Generation-guarded cache for Snapshot; any write bumps snapGen so an
+	// in-flight read cannot repopulate stale data after a concurrent mutation.
+	mu        sync.RWMutex
+	snapGen   uint64
+	snapToday string
+	snapCache *Snapshot
+}
+
+func (s *Store) invalidateSnapshot() {
+	s.mu.Lock()
+	s.snapGen++
+	s.snapToday = ""
+	s.snapCache = nil
+	s.mu.Unlock()
 }
 
 func Open(ctx context.Context, url string) (*Store, error) {
@@ -67,13 +83,17 @@ func Migrate(ctx context.Context, url string) error {
 
 // Reset removes all user data and restores default settings. Used by tests and the seed command.
 func (s *Store) Reset(ctx context.Context) error {
-	return s.tx(ctx, func(q *db.Queries) error {
+	err := s.tx(ctx, func(q *db.Queries) error {
 		if err := q.WipeAll(ctx); err != nil {
 			return err
 		}
 		_, err := q.UpdateSettings(ctx, db.UpdateSettingsParams{Name: "", Theme: "dark", Timezone: "UTC", WeekStart: "monday"})
 		return err
 	})
+	if err == nil {
+		s.invalidateSnapshot()
+	}
+	return err
 }
 
 func (s *Store) tx(ctx context.Context, fn func(q *db.Queries) error) error {
