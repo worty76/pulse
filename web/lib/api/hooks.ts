@@ -145,6 +145,18 @@ export function useCreateGoal() {
   });
 }
 
+export function useUpdateGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: GoalInput }) =>
+      unwrap(api.PATCH('/goals/{goalId}', { params: { path: { goalId: id } }, body })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: key.activities });
+      refreshDerived(qc);
+    },
+  });
+}
+
 export function usePutDayNote() {
   const qc = useQueryClient();
   return useMutation({

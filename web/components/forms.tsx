@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { addDays } from '../lib/stats';
-import { useActivities, useCreateActivity, useCreateGoal, useGoals } from '../lib/api/hooks';
+import { addDays, diffDays } from '../lib/stats';
+import { useActivities, useCreateActivity, useCreateGoal, useGoals, useUpdateGoal } from '../lib/api/hooks';
+import type { GoalDetail } from '../lib/api/client';
 import { CATS, DAYS1, DOW, TYPES, type ActivityType } from '../lib/ui/format';
 import { useUi } from './app-context';
 import { Icon, Modal, Seg } from './ui';
@@ -79,38 +80,130 @@ export function NewHabit({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NewGoal({ onClose }: { onClose: () => void }) {
+function GoalModal({
+  mode,
+  initial,
+  onClose,
+}: {
+  mode: 'create' | 'edit';
+  initial?: GoalDetail;
+  onClose: () => void;
+}) {
   const ui = useUi();
-  const habits = (useActivities().data ?? []).filter((h) => !h.once && h.status === 'active');
+  const allHabits = useActivities().data ?? [];
+  const habits = allHabits.filter((h) => !h.once && (h.status === 'active' || h.id === initial?.driver));
   const create = useCreateGoal();
+  const update = useUpdateGoal();
   const today = ui.today ?? new Date().toISOString().slice(0, 10);
-  const [f, setF] = useState({ title: '', desc: '', category: 'Learning', target: '30', unit: 'sessions', deadline: addDays(today, 90), driver: '' });
+  const [f, setF] = useState({
+    title: initial?.title ?? '',
+    desc: initial?.description ?? '',
+    category: initial?.category ?? 'Learning',
+    target: String(initial?.progress.target ?? 30),
+    unit: initial?.unit ?? 'sessions',
+    deadline: initial?.deadline ?? addDays(today, 90),
+    driver: initial?.driver ?? '',
+  });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const driver = f.driver || (habits.find((h) => h.category === f.category) ?? habits[0])?.id || '';
-  const err = !f.title.trim() ? 'Give the goal a title.' : !(Number(f.target) > 0) ? 'Target must be above zero.' : f.deadline <= today ? 'Pick a deadline in the future.' : !driver ? 'Choose the habit that moves this goal.' : '';
+  const driverHabit = habits.find((h) => h.id === driver);
+  const minDeadline = mode === 'edit' && initial ? initial.start : addDays(today, 1);
+  const badDeadline = mode === 'edit' && initial ? f.deadline < initial.start : f.deadline <= today;
+  const err = !f.title.trim()
+    ? 'Give the goal a title.'
+    : !(Number(f.target) > 0)
+      ? 'Target must be above zero.'
+      : badDeadline
+        ? mode === 'edit'
+          ? 'Deadline cannot be before the goal started.'
+          : 'Pick a deadline in the future.'
+        : !driver
+          ? 'Choose the habit that moves this goal.'
+          : '';
+
+  const daysLeft = Math.max(0, diffDays(today, f.deadline) + 1);
+  const remaining = mode === 'edit' && initial ? Math.max(0, Number(f.target) - initial.progress.current) : Number(f.target);
+  const binaryShort = driverHabit && driverHabit.type !== 'measurable' && remaining > daysLeft;
+  const driverHint = !driverHabit
+    ? 'Every completed check-in on that habit adds to the goal.'
+    : driverHabit.type === 'measurable'
+      ? `Measurable habit: each day's logged number adds directly to this goal.`
+      : binaryShort
+        ? `Heads up: a binary habit adds at most 1/day (${daysLeft}d left). Use a measurable habit to log multiple ${f.unit || 'units'}/day.`
+        : 'Binary habit: each completed day adds +1 to this goal.';
+
+  const pending = create.isPending || update.isPending;
   const submit = () => {
-    if (err || create.isPending) return;
-    create.mutate({ title: f.title.trim(), description: f.desc, category: f.category, target: Number(f.target), unit: f.unit, deadline: f.deadline, driver }, {
+    if (err || pending) return;
+    const body = {
+      title: f.title.trim(),
+      description: f.desc,
+      category: f.category,
+      target: Number(f.target),
+      unit: f.unit,
+      deadline: f.deadline,
+      driver,
+    };
+    if (mode === 'edit' && initial) {
+      update.mutate(
+        { id: initial.id, body },
+        {
+          onSuccess: () => { onClose(); ui.toast('Goal updated'); },
+          onError: (e) => ui.toast(e.message),
+        },
+      );
+      return;
+    }
+    create.mutate(body, {
       onSuccess: (g) => { onClose(); ui.nav('/goals/' + g.id); ui.toast('Goal created'); },
       onError: (e) => ui.toast(e.message),
     });
   };
+
   return (
-    <Modal title="New goal" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn pri" disabled={!!err || create.isPending} onClick={submit}>Create goal</button></>}>
+    <Modal
+      title={mode === 'edit' ? 'Edit goal' : 'New goal'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn pri" disabled={!!err || pending} onClick={submit}>
+            {mode === 'edit' ? 'Save changes' : 'Create goal'}
+          </button>
+        </>
+      }
+    >
       <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <label className="fld"><span>Outcome</span><input data-autofocus className="in" value={f.title} placeholder="e.g. Read twelve books this year" onChange={(e) => set('title', e.target.value)} /></label>
+        <label className="fld"><span>Outcome</span><input data-autofocus className="in" value={f.title} placeholder="e.g. Finish Physics fundamentals" onChange={(e) => set('title', e.target.value)} /></label>
         <label className="fld"><span>Why it matters</span><textarea className="in" rows={2} value={f.desc} onChange={(e) => set('desc', e.target.value)} /></label>
         <div className="grid2">
           <label className="fld"><span>Target</span><input className="in mono" type="number" min="1" value={f.target} onChange={(e) => set('target', e.target.value)} /></label>
           <label className="fld"><span>Unit</span><input className="in" value={f.unit} onChange={(e) => set('unit', e.target.value)} /></label>
-          <label className="fld"><span>Deadline</span><input className="in mono" type="date" min={addDays(today, 1)} value={f.deadline} onChange={(e) => set('deadline', e.target.value)} /></label>
+          <label className="fld"><span>Deadline</span><input className="in mono" type="date" min={minDeadline} value={f.deadline} onChange={(e) => set('deadline', e.target.value)} /></label>
           <label className="fld"><span>Category</span><select className="in" value={f.category} onChange={(e) => set('category', e.target.value)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
         <label className="fld"><span>Progress comes from</span>
-          <select className="in" value={driver} onChange={(e) => set('driver', e.target.value)}>{habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>
-        <p style={{ color: err ? 'var(--fg2)' : 'var(--fg3)', fontSize: 13, margin: '14px 0 0', minHeight: 20 }}>{err || 'Every completed check-in on that habit adds to the goal.'}</p>
+          <select className="in" value={driver} onChange={(e) => set('driver', e.target.value)}>
+            {habits.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name} ({h.type === 'measurable' ? `measurable · ${h.unit || 'count'}` : h.type})
+              </option>
+            ))}
+          </select>
+        </label>
+        <p style={{ color: err || binaryShort ? 'var(--lime-text)' : 'var(--fg3)', fontSize: 13, margin: '14px 0 0', minHeight: 20 }}>
+          {err || driverHint}
+        </p>
         <button type="submit" hidden />
       </form>
     </Modal>
   );
+}
+
+export function NewGoal({ onClose }: { onClose: () => void }) {
+  return <GoalModal mode="create" onClose={onClose} />;
+}
+
+export function EditGoal({ goal, onClose }: { goal: GoalDetail; onClose: () => void }) {
+  return <GoalModal mode="edit" initial={goal} onClose={onClose} />;
 }

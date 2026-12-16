@@ -1,8 +1,10 @@
 'use client';
+import { useState } from 'react';
 import { useActivities, useActivity, useGoal, useGoals } from '../lib/api/hooks';
 import { fmt, scheduleText } from '../lib/ui/format';
 import type { GoalWithProgress } from '../lib/api/client';
 import { useUi } from './app-context';
+import { EditGoal } from './forms';
 import { CatDot, Empty, Icon, Section, Segments, kbdOnPrimary } from './ui';
 import { LoadError, Loading } from './states';
 
@@ -67,6 +69,7 @@ function LinkedRow({ id, name, schedule, driver }: { id: string; name: string; s
 
 export function GoalDetailView({ id }: { id: string }) {
   const ui = useUi();
+  const [editing, setEditing] = useState(false);
   const q = useGoal(id);
   const acts = useActivities().data ?? [];
   if (q.isError) {
@@ -88,7 +91,10 @@ export function GoalDetailView({ id }: { id: string }) {
       <button className="back" onClick={() => ui.nav('/goals')}><Icon n="left" s={14} />All goals</button>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="eyebrow" style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><CatDot c={g.category} />{g.category} · started {fmt.short(g.start)}</span>
-        <StatusTag st={g.status} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <StatusTag st={g.status} />
+          <button className="btn ghost" style={{ height: 32, padding: '0 12px', fontSize: 13 }} onClick={() => setEditing(true)}>Edit goal</button>
+        </div>
       </div>
       <h1 className="display" style={{ fontSize: 'clamp(34px,5vw,60px)' }}>{g.title}</h1>
       <p className="lede">{g.description}</p>
@@ -117,6 +123,7 @@ export function GoalDetailView({ id }: { id: string }) {
           <span>{fmt.long(r.date)}</span><span className="mono" style={{ color: 'var(--lime-text)' }}>+{r.value} {g.unit}</span>
         </div>
       )) : <p className="lede" style={{ marginTop: 14 }}>No contributions yet.{driver ? ` Complete ${driver.name.toLowerCase()} to start.` : ''}</p>}
+      {editing ? <EditGoal goal={g} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
