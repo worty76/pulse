@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   TARGETS,
@@ -10,15 +10,19 @@ import {
   targetState,
   type FocusFx,
 } from '../../lib/focus';
-import { CatDot, Icon } from '../ui';
+import { CatDot, Icon, Pulse } from '../ui';
 import { useDay } from '../../lib/api/hooks';
 import { RidgelineField } from './field';
 import { FocusDone } from './focus-done';
 import { FocusStylePopover } from './focus-style-popover';
 import { FocusClock, HoldFinishButton, MinuteRuler } from './focus-widgets';
+import { spawnRing } from './rings';
 import { focusAudio } from './sound';
 import { useReducedMotion } from './use-reduced-motion';
 import type { FocusController } from './use-focus';
+
+const OUT3 = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const WIPE_MS = 900;
 
 type Props = {
   focus: FocusController;
@@ -27,7 +31,7 @@ type Props = {
   lightTheme: boolean;
 };
 
-/** Unified Focus mode overlay for both Calm and Cinematic presets, driven by FocusFx. */
+/** Unified Focus mode overlay (Calm & Cinematic presets) with Prototype 2 motion fidelity. */
 export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
   const { session, open, origin, currentItem, currentGoal, nextHabit, finishHint } = focus;
   const dayQ = useDay('today');
@@ -35,17 +39,18 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
   const eff = useMemo(() => applyReducedMotion(fx, reducedMotion), [fx, reducedMotion]);
 
   const [now, setNow] = useState(() => Date.now());
-  const [entered, setEntered] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
   const [idle, setIdle] = useState(false);
   const [announce, setAnnounce] = useState('');
-  const [sonarTick, setSonarTick] = useState(0);
-  const [sonarMin, setSonarMin] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [popIdx, setPopIdx] = useState(-1);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const clockWrapRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<RidgelineField | null>(null);
+  const underRef = useRef<Animation[]>([]);
+  const leavingRef = useRef(false);
   const lastMinRef = useRef(0);
   const targetHitRef = useRef(false);
   const idleTimerRef = useRef<number | undefined>(undefined);
@@ -57,36 +62,97 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
   }, [session, now]);
 
   const tState = useMemo(() => (session ? targetState(secs, session.target) : null), [secs, session]);
+  const accentColor = eff.accent === 'blue' ? 'var(--blue)' : eff.accent === 'ink' ? 'var(--fg)' : 'var(--lime)';
 
-  // Portal mounting & background inert + scroll lock
-  useEffect(() => {
-    if (!open) {
-      setEntered(false);
+  const clockCenter = useCallback(() => {
+    const r = clockWrapRef.current?.getBoundingClientRect();
+    if (r) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
+  }, []);
+
+  // Entry transition (circular wipe + dual SVG rings + underlying page ripple, FLIP, or fade)
+  useLayoutEffect(() => {
+    if (!open || !rootRef.current) {
       setStyleOpen(false);
+      leavingRef.current = false;
       return;
     }
+    const el = rootRef.current;
     const appEl = document.querySelector<HTMLElement>('.app');
     if (appEl) appEl.inert = true;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    leavingRef.current = false;
 
-    const raf = requestAnimationFrame(() => setEntered(true));
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const ox = origin?.x ?? vw / 2;
+    const oy = origin?.y ?? vh / 2;
+
     focusAudio.play('enter', eff.sound, eff.volume);
 
-    const focusTimer = window.setTimeout(() => {
-      rootRef.current?.focus();
-    }, 30);
+    if (reducedMotion || !el.animate) {
+      el.style.opacity = '1';
+    } else if (eff.entry === 'wipe') {
+      const R = Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy)) + 24;
+      el.animate(
+        [{ clipPath: `circle(0px at ${ox}px ${oy}px)` }, { clipPath: `circle(${R}px at ${ox}px ${oy}px)` }],
+        { duration: WIPE_MS, easing: OUT3, fill: 'backwards' },
+      );
+      spawnRing(ox, oy, { from: 0, to: R, dur: WIPE_MS, w: 2, color: accentColor });
+      spawnRing(ox, oy, { from: 0, to: R, dur: WIPE_MS, delay: 90, w: 1, op: 0.35, halo: false, color: accentColor });
+      fieldRef.current?.wave(ox / Math.max(1, vw), 1.15, 0.52);
+
+      // Subtle ripple through underlying page elements as the circular wipe overtakes them
+      const nodes = Array.from(
+        document.querySelectorAll<HTMLElement>('.app .row,.app header,.app .ov>div,.app .sec,.app .qa,.app .rail .ni,.app .brand,.app .fbar'),
+      );
+      underRef.current = nodes
+        .map((n) => {
+          const r = n.getBoundingClientRect();
+          if (r.bottom < -60 || r.top > vh + 60) return null;
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const d = Math.hypot(cx - ox, cy - oy);
+          const k = Math.exp(-d / 700);
+          const ux = (cx - ox) / (d || 1);
+          const uy = (cy - oy) / (d || 1);
+          const te = (1 - Math.pow(1 - Math.min(d / R, 1), 1 / 3)) * WIPE_MS;
+          return n.animate(
+            [
+              { transform: 'none', opacity: 1 },
+              { transform: `translate(${ux * 20 * k}px,${uy * 20 * k}px) scale(.985)`, opacity: 0.3 },
+            ],
+            { duration: 380, delay: Math.max(0, te - 140), easing: OUT3, fill: 'both' },
+          );
+        })
+        .filter((a): a is Animation => a !== null);
+    } else if (eff.entry === 'flip' && origin?.rect) {
+      const r = origin.rect;
+      el.animate(
+        [
+          { clipPath: `inset(${r.top}px ${vw - r.right}px ${vh - r.bottom}px ${r.left}px round 10px)` },
+          { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+        ],
+        { duration: 520, easing: OUT3, fill: 'backwards' },
+      );
+    } else {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+    }
+
+    const focusTimer = window.setTimeout(() => rootRef.current?.focus(), 30);
 
     return () => {
-      cancelAnimationFrame(raf);
       window.clearTimeout(focusTimer);
+      underRef.current.forEach((a) => a.cancel());
+      underRef.current = [];
       if (appEl) appEl.inert = false;
       document.body.style.overflow = prevOverflow;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Wall-clock tick while active (never counts ticks)
+  // Wall-clock tick while active
   useEffect(() => {
     if (!open || !session || session.phase !== 'active') return;
     setNow(Date.now());
@@ -94,46 +160,62 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
     return () => window.clearInterval(id);
   }, [open, session?.phase, session?.habitId]);
 
-  // Sonar rings, minute chime, target reached chime, polite aria-live announcements
+  // Per-second sonar ring, per-minute big ring + ruler pop + wave, target reached ring
   useEffect(() => {
-    if (!open || !session || session.phase !== 'active') return;
-    setSonarTick(secs);
+    if (!open || !session || session.phase !== 'active' || secs === 0) return;
+    const c = clockCenter();
     const mins = Math.floor(secs / 60);
+
     if (mins > lastMinRef.current) {
       lastMinRef.current = mins;
-      setSonarMin(mins);
       setAnnounce(`${mins} ${mins === 1 ? 'minute' : 'minutes'} focused`);
       focusAudio.play('minute', eff.sound, eff.volume);
-      fieldRef.current?.triggerPulseBurst();
+      setPopIdx((mins - 1) % 60);
+      window.setTimeout(() => setPopIdx(-1), 900);
+      if (eff.sonar && !reducedMotion) {
+        spawnRing(c.x, c.y, { from: 80, to: 520, dur: 1800, w: 1.5, op: 0.5, color: accentColor });
+      }
+      fieldRef.current?.wave(c.x / Math.max(1, window.innerWidth), 0.65, 0.5, 2200);
+    } else if (eff.sonar && !reducedMotion) {
+      spawnRing(c.x, c.y, { from: 70, to: 250, dur: 1500, w: 1, op: 0.14, halo: false, color: accentColor });
     }
+
     if (tState?.reached && !targetHitRef.current) {
       targetHitRef.current = true;
       setAnnounce(`Target reached: ${session.target} minutes`);
       focusAudio.play('target', eff.sound, eff.volume);
-      fieldRef.current?.triggerPulseBurst();
+      if (eff.sonar && !reducedMotion) {
+        spawnRing(c.x, c.y, { from: 60, to: 900, dur: 1700, w: 2, color: accentColor });
+      }
+      fieldRef.current?.wave(0.5, 1.0, 0.6, 2600);
     } else if (!tState?.reached) {
       targetHitRef.current = false;
     }
-  }, [secs, open, session, tState, eff.sound, eff.volume]);
+  }, [secs, open, session, tState, eff.sound, eff.volume, eff.sonar, reducedMotion, accentColor, clockCenter]);
 
-  // Reset minute tracking on new habit
   useEffect(() => {
     lastMinRef.current = Math.floor(secs / 60);
     targetHitRef.current = Boolean(tState?.reached);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.habitId]);
 
-  // Browser tab title shows running time while active
+  // Tab title shows running time
   useEffect(() => {
-    if (!open || !session || session.phase !== 'active' || !currentItem) return;
+    if (!open || !session || !currentItem) return;
     const prevTitle = document.title;
-    document.title = `${clock(secs)} · ${currentItem.activity.name} — PULSE`;
+    document.title =
+      (session.phase === 'active'
+        ? clock(secs)
+        : session.phase === 'paused'
+          ? `Paused ${clock(secs)}`
+          : 'Done') +
+      ` · ${currentItem.activity.name} — PULSE`;
     return () => {
       document.title = prevTitle;
     };
   }, [open, session?.phase, secs, currentItem]);
 
-  // Ridgeline canvas lifecycle
+  // Perspective 3D Ridgeline canvas lifecycle
   useEffect(() => {
     if (!open || eff.field !== 'ridgeline' || eff.fieldIntensity <= 0) {
       fieldRef.current?.destroy();
@@ -141,18 +223,20 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
       return;
     }
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const root = rootRef.current;
+    if (!canvas || !root) return;
     const opts = {
       intensity: eff.fieldIntensity,
       pulseSpikes: eff.pulseSpikes,
       pointerReact: eff.pointerReact,
       accent: eff.accent,
-      paused: session?.phase !== 'active',
+      phase: session?.phase ?? 'active',
       lightTheme,
     };
     if (!fieldRef.current) {
       try {
-        fieldRef.current = new RidgelineField(canvas, opts);
+        fieldRef.current = new RidgelineField(canvas, root, opts);
+        fieldRef.current.wave(0.5, 0.9, 0.55);
       } catch {
         fieldRef.current = null;
       }
@@ -181,12 +265,12 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
     };
   }, [open]);
 
-  // Idle chrome fade after 3s of no input
+  // Idle chrome fade after 3.2s of no input
   const bumpIdle = useCallback(() => {
     setIdle(false);
     window.clearTimeout(idleTimerRef.current);
     if (!eff.idleFade || !open || session?.phase !== 'active' || styleOpen) return;
-    idleTimerRef.current = window.setTimeout(() => setIdle(true), 3000);
+    idleTimerRef.current = window.setTimeout(() => setIdle(true), 3200);
   }, [eff.idleFade, open, session?.phase, styleOpen]);
 
   useEffect(() => {
@@ -204,31 +288,80 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
       focus.resume();
       setAnnounce('Focus resumed');
       focusAudio.play('resume', eff.sound, eff.volume);
+      fieldRef.current?.wave(0.5, 0.7, 0.55);
     }
   }, [session, focus, eff.sound, eff.volume]);
 
   const handleFinish = useCallback(() => {
     focus.finish();
-    setAnnounce('Session completed');
+    setAnnounce('Check-in recorded');
     focusAudio.play('done', eff.sound, eff.volume);
-    fieldRef.current?.triggerPulseBurst();
-  }, [focus, eff.sound, eff.volume]);
+    const c = clockCenter();
+    if (eff.doneSequence === 'full' && !reducedMotion) {
+      spawnRing(c.x, c.y, { from: 40, to: 760, dur: 1400, w: 2.2, color: accentColor });
+      spawnRing(c.x, c.y, { from: 40, to: 520, dur: 1100, delay: 110, w: 1, op: 0.4, halo: false, color: accentColor });
+    }
+    fieldRef.current?.wave(0.5, 1.35, 0.65, 2800);
+  }, [focus, eff.sound, eff.volume, eff.doneSequence, reducedMotion, accentColor, clockCenter]);
 
+  // Animated exit (reverse circular wipe when wipe is active, clean fade otherwise)
   const handleLeave = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     focusAudio.play('leave', eff.sound, eff.volume);
-    focus.commitLeave();
-  }, [focus, eff.sound, eff.volume]);
+    fieldRef.current?.fadeOut();
+
+    const el = rootRef.current;
+    if (reducedMotion || !el?.animate) {
+      focus.commitLeave();
+      return;
+    }
+
+    el.classList.add('leaving');
+    underRef.current.forEach((a) => a.cancel());
+    underRef.current = [];
+
+    if (eff.entry === 'wipe') {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const ox = origin?.x ?? vw / 2;
+      const oy = origin?.y ?? vh / 2;
+      const R = Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy)) + 24;
+      spawnRing(ox, oy, { from: R, to: 0, dur: 520, w: 1.5, op: 0.45, halo: false, color: accentColor });
+      const anim = el.animate(
+        [{ clipPath: `circle(${R}px at ${ox}px ${oy}px)` }, { clipPath: `circle(0px at ${ox}px ${oy}px)` }],
+        { duration: 520, easing: OUT3, fill: 'forwards' },
+      );
+      anim.onfinish = () => focus.commitLeave();
+    } else {
+      const anim = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+      anim.onfinish = () => focus.commitLeave();
+    }
+  }, [eff.sound, eff.volume, eff.entry, reducedMotion, origin, accentColor, focus]);
 
   const handleNext = useCallback(() => {
     if (!nextHabit) return;
     focus.start(nextHabit.activity.id);
+    fieldRef.current?.wave(0.5, 1.0, 0.55);
   }, [nextHabit, focus]);
 
   const handleToggleSound = useCallback(() => {
     onUpdateFx({ ...fx, sound: !fx.sound, preset: 'custom' });
   }, [fx, onUpdateFx]);
 
-  // Keyboard shortcuts + Focus trap while overlay is open
+  // Magnetic pull on footer buttons
+  const handleMagnet = (e: React.PointerEvent) => {
+    if (reducedMotion || !eff.pointerReact || !footRef.current) return;
+    footRef.current.querySelectorAll<HTMLElement>('.fyb').forEach((b) => {
+      const r = b.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      b.style.transform = d < 120 ? `translate(${(dx * 0.12).toFixed(1)}px,${(dy * 0.18).toFixed(1)}px)` : '';
+    });
+  };
+
+  // Keyboard shortcuts + focus trap
   useEffect(() => {
     if (!open || !session) return;
     const onKey = (e: KeyboardEvent) => {
@@ -303,27 +436,11 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
 
   if (!open || !session || !currentItem || typeof document === 'undefined') return null;
 
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const ox = origin?.x ?? vw / 2;
-  const oy = origin?.y ?? vh / 2;
-  const maxR = Math.ceil(Math.hypot(Math.max(ox, vw - ox), Math.max(oy, vh - oy)));
-
-  const entryStyle: React.CSSProperties =
-    eff.entry === 'wipe'
-      ? {
-          clipPath: entered ? `circle(${maxR}px at ${ox}px ${oy}px)` : `circle(0px at ${ox}px ${oy}px)`,
-        }
-      : eff.entry === 'flip' && origin?.rect && !entered
-        ? {
-            transform: `translate(${origin.rect.left + origin.rect.width / 2 - vw / 2}px, ${origin.rect.top + origin.rect.height / 2 - vh / 2}px) scale(0.92)`,
-            opacity: 0,
-          }
-        : {};
-
   const words = currentItem.activity.name.split(/\s+/);
   const todayDone = dayQ.data?.progress.done ?? session.pb?.done ?? 0;
   const todayTotal = dayQ.data?.progress.total ?? session.pb?.total ?? 0;
+  const minFrac = (secs % 60) / 60;
+  const reached = Boolean(tState?.reached);
 
   return createPortal(
     <div
@@ -333,30 +450,22 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
       aria-modal="true"
       aria-label={`Focus on ${currentItem.activity.name}`}
       className={
-        'fx-ov' +
-        (entered ? ' fx-in' : '') +
+        'fx-ov fx-in' +
+        ` is-${session.phase}` +
         (idle ? ' fx-idle' : '') +
+        (reached ? ' reached' : '') +
         ` fx-entry-${eff.entry}` +
         ` fx-acc-${eff.accent}`
       }
-      style={entryStyle}
       onPointerMove={(e) => {
         bumpIdle();
-        fieldRef.current?.setPointer(e.clientX, e.clientY, true);
-        if (eff.titleReveal && !reducedMotion) {
-          setTilt({
-            x: ((e.clientX / Math.max(1, vw)) - 0.5) * 10,
-            y: ((e.clientY / Math.max(1, vh)) - 0.5) * 6,
-          });
-        }
-      }}
-      onPointerLeave={() => {
-        fieldRef.current?.setPointer(-9999, -9999, false);
-        setTilt({ x: 0, y: 0 });
+        handleMagnet(e);
       }}
       onPointerDown={(e) => {
         bumpIdle();
-        fieldRef.current?.triggerShock(e.clientX, e.clientY);
+        if (eff.pointerReact && !reducedMotion) {
+          fieldRef.current?.wave(e.clientX / Math.max(1, window.innerWidth), 0.75, 0.55, 2000);
+        }
       }}
     >
       {eff.field === 'ridgeline' && eff.fieldIntensity > 0 ? (
@@ -368,52 +477,40 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
       </div>
 
       {/* Top chrome */}
-      <header className="fx-top">
-        <button type="button" className="btn fx-ghost" onClick={handleLeave}>
-          <Icon n="left" s={15} /> Today <span className="kbd">Esc</span>
-        </button>
+      <header className="fy-top fy-rise" style={{ ['--d' as string]: '180ms' }}>
+        <span className="fy-brand" aria-hidden="true">
+          <Pulse />
+        </span>
+        <span className="eyebrow fy-mode">
+          {session.phase === 'done' ? (
+            <Icon n="check" s={12} w={2.4} />
+          ) : (
+            <i className={'pdot' + (session.phase === 'active' ? ' live' : '')} />
+          )}
+          Focus
+        </span>
 
-        <div className="fx-crumb">
-          <CatDot c={currentItem.activity.category} />
-          <span>{currentItem.activity.category}</span>
-          {session.phase === 'paused' ? <span className="fx-badge">Paused</span> : null}
-        </div>
-
-        <div className="fx-top-r">
-          {session.phase !== 'done' ? (
-            <div className="fx-targets" role="group" aria-label="Session target">
-              {TARGETS.map((t) => (
-                <button
-                  key={String(t)}
-                  type="button"
-                  className={session.target === t ? 'on' : ''}
-                  aria-pressed={session.target === t}
-                  onClick={() => focus.setTarget(t)}
-                >
-                  {t ? `${t}m` : 'Open'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
+        <div className="fy-tr">
           <button
             type="button"
-            className="ib fx-ib"
+            className="fy-ico"
             aria-label={fx.sound ? 'Mute focus sound' : 'Unmute focus sound'}
             title="Toggle sound  M"
             onClick={handleToggleSound}
           >
-            <Icon n={fx.sound ? 'sound' : 'mute'} s={17} />
+            <Icon n={fx.sound ? 'sound' : 'mute'} s={16} />
           </button>
 
           <div className="fx-style-wrap">
             <button
               type="button"
-              className={'btn fx-ghost' + (styleOpen ? ' on' : '')}
+              className={'fy-leave' + (styleOpen ? ' on' : '')}
               aria-expanded={styleOpen}
               onClick={() => setStyleOpen((v) => !v)}
             >
-              <Icon n="sliders" s={14} /> Style <span className="kbd">S</span>
+              <Icon n="sliders" s={14} />
+              <span>Style</span>
+              <kbd>S</kbd>
             </button>
             <FocusStylePopover
               open={styleOpen}
@@ -423,11 +520,16 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
               onClose={() => setStyleOpen(false)}
             />
           </div>
+
+          <button type="button" className="fy-leave" onClick={handleLeave}>
+            <span>{session.phase === 'done' ? 'Back to Today' : 'Leave'}</span>
+            <kbd>Esc</kbd>
+          </button>
         </div>
       </header>
 
-      {/* Main stage */}
-      <div className="fx-stage">
+      {/* Center stage */}
+      <main className="fy-stage">
         {session.phase === 'done' ? (
           <FocusDone
             session={session}
@@ -443,79 +545,93 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
           />
         ) : (
           <>
-            <h1
-              className={'fx-title' + (eff.titleReveal ? ' reveal' : '')}
-              style={
-                eff.titleReveal
-                  ? { transform: `translate3d(${tilt.x.toFixed(1)}px, ${tilt.y.toFixed(1)}px, 0)` }
-                  : undefined
-              }
-            >
-              {words.map((w, i) => (
-                <span key={`${currentItem.activity.id}-${i}`} className="fx-word-wrap">
-                  <span className="fx-word" style={{ transitionDelay: `${i * 55}ms` }}>
-                    {w}
+            <div className="fy-head">
+              <span className="eyebrow fy-cat fy-rise" style={{ ['--d' as string]: '220ms' }}>
+                <CatDot c={currentItem.activity.category} />
+                {currentItem.activity.category}
+                {session.phase === 'paused' ? <span className="fx-badge">Paused</span> : null}
+              </span>
+
+              <h1 className={'fy-title' + (eff.titleReveal ? ' reveal' : '')}>
+                {words.map((w, i) => (
+                  <span key={`${currentItem.activity.id}-${i}`} className="fy-w">
+                    <span
+                      className="fy-wi"
+                      style={
+                        {
+                          ['--i' as string]: i,
+                          ['--base' as string]: '260ms',
+                        } as React.CSSProperties
+                      }
+                    >
+                      {w}
+                    </span>
                   </span>
-                </span>
-              ))}
-            </h1>
+                ))}
+              </h1>
+            </div>
 
-            <div className="fx-clock-wrap">
-              {eff.sonar && session.phase === 'active' ? (
-                <div className="fx-sonar" aria-hidden="true">
-                  <span key={`s-${sonarTick}`} className="fx-ring sec" />
-                  {sonarMin > 0 ? <span key={`m-${sonarMin}`} className="fx-ring min" /> : null}
-                </div>
-              ) : null}
+            <div className="fy-clock" ref={clockWrapRef}>
               <FocusClock secs={secs} mode={eff.timer} />
-            </div>
-
-            <div className="fx-sub mono">
-              {tState ? (
-                tState.reached ? (
-                  <span className="fx-over">TARGET REACHED · +{clock(tState.over)}</span>
-                ) : (
-                  <span>{clock(tState.left)} remaining</span>
-                )
-              ) : (
-                <span>{session.phase === 'paused' ? 'Paused' : 'In focus'}</span>
-              )}
-            </div>
-
-            <MinuteRuler secs={secs} target={session.target} />
-
-            <div className="fx-actions">
-              <button type="button" className="btn fx-pause" onClick={handlePauseResume}>
-                <Icon n={session.phase === 'active' ? 'pause' : 'play'} s={14} />
-                {session.phase === 'active' ? 'Pause' : 'Resume'}
-                <span className="kbd">Space</span>
-              </button>
-
-              <HoldFinishButton
-                mode={eff.finish}
-                holdMs={eff.holdMs}
-                label={finishHint}
-                onFinish={handleFinish}
-              />
+              <div className="fy-min" aria-hidden="true">
+                <i style={{ transform: `scaleX(${minFrac})` }} />
+              </div>
+              <span className="eyebrow fy-state">
+                {tState
+                  ? tState.reached
+                    ? tState.over > 0
+                      ? `Target reached · +${clock(tState.over)}`
+                      : 'Target reached'
+                    : `${clock(tState.left)} to target`
+                  : session.phase === 'paused'
+                    ? 'Paused'
+                    : 'In focus'}
+              </span>
             </div>
           </>
         )}
-      </div>
+      </main>
 
-      {/* Subtle footer shortcut bar */}
-      <footer className="fx-foot">
-        {session.phase === 'done' ? (
-          <span>
-            <span className="kbd">Z</span> Undo · {nextHabit ? <><span className="kbd">N</span> Next · </> : null}
-            <span className="kbd">Enter</span> Back to Today
-          </span>
-        ) : (
-          <span>
-            <span className="kbd">Space</span> Pause · <span className="kbd">D</span> Done ·{' '}
-            <span className="kbd">T</span> Target · <span className="kbd">M</span> Sound ·{' '}
-            <span className="kbd">S</span> Style
-          </span>
-        )}
+      {/* Footer: dramatic 60-minute ruler + targets + magnetic action buttons */}
+      <footer className="fy-foot fy-rise" ref={footRef} style={{ ['--d' as string]: '420ms' }}>
+        {session.phase !== 'done' ? (
+          <>
+            <MinuteRuler secs={secs} target={session.target} popIdx={popIdx} />
+
+            <div className="fy-ctl">
+              <div className="fy-targets" role="group" aria-label="Target duration">
+                <span className="eyebrow">Target</span>
+                {TARGETS.map((t) => (
+                  <button
+                    key={String(t)}
+                    type="button"
+                    className={'fy-chip' + (session.target === t ? ' on' : '')}
+                    aria-pressed={session.target === t}
+                    onClick={() => focus.setTarget(t)}
+                  >
+                    {t ? `${t}m` : 'Open'}
+                  </button>
+                ))}
+                <kbd>T</kbd>
+              </div>
+
+              <div className="fy-act">
+                <button type="button" className="fyb" onClick={handlePauseResume}>
+                  <Icon n={session.phase === 'active' ? 'pause' : 'play'} s={14} />
+                  <span>{session.phase === 'active' ? 'Pause' : 'Resume'}</span>
+                  <kbd>Space</kbd>
+                </button>
+
+                <HoldFinishButton
+                  mode={eff.finish}
+                  holdMs={eff.holdMs}
+                  label={finishHint}
+                  onFinish={handleFinish}
+                />
+              </div>
+            </div>
+          </>
+        ) : null}
       </footer>
     </div>,
     document.body,

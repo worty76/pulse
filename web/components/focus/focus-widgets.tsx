@@ -1,73 +1,93 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clock, ruler, type FocusFinishFx, type FocusTarget, type FocusTimerFx } from '../../lib/focus';
 import { Icon } from '../ui';
 
-const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const ROLL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-/** Displays formatted time as either static tabular numerals or rolling odometer reels. */
-export function FocusClock({ secs, mode }: { secs: number; mode: FocusTimerFx }) {
-  const str = clock(secs);
-  if (mode === 'static') {
-    return (
-      <span className="fx-clock mono" aria-live="off">
-        {str}
-      </span>
-    );
+function RollDigit({ ch }: { ch: string }) {
+  const st = useRef({ cur: ch, prev: ch, go: false });
+  const colRef = useRef<HTMLSpanElement>(null);
+
+  if (st.current.cur !== ch) {
+    st.current.prev = st.current.cur;
+    st.current.cur = ch;
+    st.current.go = true;
   }
+
+  useLayoutEffect(() => {
+    if (st.current.go && colRef.current?.animate) {
+      st.current.go = false;
+      colRef.current.animate(
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }],
+        { duration: 520, easing: ROLL_EASE },
+      );
+    }
+  });
+
   return (
-    <span className="fx-clock fx-odo mono" aria-live="off" aria-label={str}>
-      {str.split('').map((ch, idx) => {
-        if (ch === ':') {
-          return (
-            <span key={`c-${idx}`} className="fx-odo-col" aria-hidden="true">
-              :
-            </span>
-          );
-        }
-        const n = Number(ch);
-        return (
-          <span key={`d-${str.length}-${idx}`} className="fx-odo-slot" aria-hidden="true">
-            <span className="fx-odo-reel" style={{ transform: `translateY(${-n * 10}%)` }}>
-              {DIGITS.map((d) => (
-                <span key={d} className="fx-odo-d">
-                  {d}
-                </span>
-              ))}
-            </span>
-          </span>
-        );
-      })}
+    <span className="fy-d" aria-hidden="true">
+      <span className="fy-col" ref={colRef}>
+        <span>{st.current.prev}</span>
+        <span>{st.current.cur}</span>
+      </span>
     </span>
   );
 }
 
-/** 60-minute progress ruler with 1-minute ticks, optional target marker, and HOUR N badge. */
-export function MinuteRuler({ secs, target }: { secs: number; target: FocusTarget }) {
+/** Displays formatted time as either static tabular numerals or Prototype 2 rolling odometer digits. */
+export function FocusClock({ secs, mode }: { secs: number; mode: FocusTimerFx }) {
+  const str = clock(secs);
+  if (mode === 'static') {
+    return (
+      <div className="fy-time mono" role="timer" aria-live="off" aria-label={`Elapsed ${str}`}>
+        {str}
+      </div>
+    );
+  }
+  return (
+    <div className="fy-time mono" role="timer" aria-live="off" aria-label={`Elapsed ${str}`}>
+      {str.split('').map((ch, idx) =>
+        ch === ':' ? (
+          <span key={`c-${idx}`} className="fy-colon" aria-hidden="true">
+            :
+          </span>
+        ) : (
+          <RollDigit key={`d-${str.length}-${idx}`} ch={ch} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** 60-minute vertical-tick ruler with live growing current minute bar, pop pulse, and target marker. */
+export function MinuteRuler({ secs, target, popIdx }: { secs: number; target: FocusTarget; popIdx: number }) {
   const r = ruler(secs, target);
-  const progressPct = Math.min(100, ((r.minute + r.frac) / 60) * 100);
 
   return (
-    <div className="fx-ruler" aria-hidden="true">
-      <div className="fx-ruler-head">
-        <span className="mono">{r.hour > 0 ? `HOUR ${r.hour + 1}` : '0m'}</span>
-        <span className="mono">{r.hour > 0 ? `${(r.hour + 1) * 60}m` : '60m'}</span>
-      </div>
-      <div className="fx-ruler-track">
-        <div className="fx-ruler-fill" style={{ transform: `scaleX(${progressPct / 100})` }} />
-        <div className="fx-ruler-ticks">
-          {Array.from({ length: 61 }, (_, i) => (
-            <i
-              key={i}
-              className={i % 15 === 0 ? 'maj' : i % 5 === 0 ? 'mid' : ''}
-              style={{ opacity: i <= r.minute ? 0.9 : 0.28 }}
-            />
-          ))}
-        </div>
-        {r.marker != null ? (
-          <span className="fx-ruler-mark" style={{ left: `${r.marker * 100}%` }} title={`${target}m target`} />
-        ) : null}
-      </div>
+    <div
+      className="fy-ruler"
+      aria-hidden="true"
+      data-hour={r.hour > 0 ? `HOUR ${r.hour + 1}` : ''}
+    >
+      {Array.from({ length: 60 }, (_, i) => (
+        <i
+          key={i}
+          className={
+            (i < r.minute ? 'on' : i === r.minute ? 'cur' : '') +
+            (i % 15 === 0 ? ' big' : '') +
+            (i === popIdx ? ' pop' : '')
+          }
+          style={i === r.minute ? ({ ['--f' as string]: r.frac } as React.CSSProperties) : undefined}
+        />
+      ))}
+      {r.marker != null ? (
+        <span className="fy-mark" style={{ left: `${Math.min(r.marker, 1) * 100}%` }}>
+          <em>{target} MIN</em>
+        </span>
+      ) : null}
+      <span className="fy-end l">0</span>
+      <span className="fy-end r">60 MIN</span>
     </div>
   );
 }
@@ -80,48 +100,64 @@ type HoldProps = {
 };
 
 /**
- * Primary Finish button supporting either instant press or hold-to-finish.
- * Keyboard activation (Enter/Space or click with detail === 0) always completes immediately.
+ * Primary Finish button supporting either instant press or Prototype 2 dual-layer clip-path hold-to-finish.
+ * Keyboard activation (click with detail === 0) always completes immediately.
  */
 export function HoldFinishButton({ mode, holdMs, label, onFinish }: HoldProps) {
   const [holding, setHolding] = useState(false);
-  const [pct, setPct] = useState(0);
-  const rafRef = useRef(0);
-  const startRef = useRef(0);
+  const [nudge, setNudge] = useState(false);
+  const fillRef = useRef<HTMLSpanElement>(null);
+  const inkRef = useRef<HTMLSpanElement>(null);
+  const holdRef = useRef<{ anims: Animation[]; to: number } | null>(null);
   const firedRef = useRef(false);
 
-  const cancel = () => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
+  const cancel = (shortTap = false) => {
+    const h = holdRef.current;
+    if (!h) return;
+    holdRef.current = null;
+    window.clearTimeout(h.to);
+    h.anims.forEach((a) => a.cancel());
     setHolding(false);
-    setPct(0);
+    if (shortTap) {
+      setNudge(true);
+      window.setTimeout(() => setNudge(false), 480);
+    }
   };
 
-  useEffect(() => () => cancel(), []);
+  useEffect(() => () => cancel(false), []);
 
   const beginHold = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (mode !== 'hold' || e.button !== 0) return;
+    if (mode !== 'hold' || e.button !== 0 || holdRef.current) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     firedRef.current = false;
     setHolding(true);
-    startRef.current = performance.now();
 
-    const step = (now: number) => {
-      const p = Math.min(1, (now - startRef.current) / holdMs);
-      setPct(p);
-      if (p >= 1) {
-        firedRef.current = true;
-        cancel();
-        onFinish();
-        return;
-      }
-      rafRef.current = requestAnimationFrame(step);
-    };
-    rafRef.current = requestAnimationFrame(step);
+    const anims: Animation[] = [];
+    const timing: KeyframeAnimationOptions = { duration: holdMs, easing: 'linear', fill: 'forwards' };
+    if (fillRef.current?.animate) {
+      anims.push(fillRef.current.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], timing));
+    }
+    if (inkRef.current?.animate) {
+      anims.push(
+        inkRef.current.animate(
+          [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }],
+          timing,
+        ),
+      );
+    }
+
+    const to = window.setTimeout(() => {
+      holdRef.current = null;
+      firedRef.current = true;
+      setHolding(false);
+      anims.forEach((a) => a.cancel());
+      onFinish();
+    }, holdMs);
+
+    holdRef.current = { anims, to };
   };
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    // Keyboard activation (detail === 0) or press mode always finishes immediately.
     if (mode === 'press' || e.detail === 0) {
       onFinish();
       return;
@@ -131,23 +167,35 @@ export function HoldFinishButton({ mode, holdMs, label, onFinish }: HoldProps) {
     }
   };
 
+  if (mode === 'press') {
+    return (
+      <button type="button" className="fyb lime" onClick={handleClick}>
+        <Icon n="check" s={15} w={2.2} />
+        <span>{label}</span>
+        <kbd>D</kbd>
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
-      className={'btn fx-fin' + (holding ? ' holding' : '')}
+      className={'fyb hold' + (holding ? ' holding' : '') + (nudge ? ' nudge' : '')}
       onPointerDown={beginHold}
-      onPointerUp={cancel}
-      onPointerCancel={cancel}
-      onPointerLeave={cancel}
+      onPointerUp={() => cancel(true)}
+      onPointerCancel={() => cancel(false)}
       onClick={handleClick}
     >
-      {mode === 'hold' ? (
-        <span className="fx-fin-fill" style={{ transform: `scaleX(${pct})` }} aria-hidden="true" />
-      ) : null}
-      <span className="fx-fin-txt">
-        <Icon n="check" s={15} w={2} />
-        {mode === 'hold' ? `Hold to ${label.toLowerCase()}` : label}
-        <span className="kbd fx-kbd-inv">D</span>
+      <span className="fy-hf" ref={fillRef} aria-hidden="true" />
+      <span className="fy-hl">
+        <Icon n="check" s={15} w={2.2} />
+        <span>Hold to {label.toLowerCase()}</span>
+        <kbd>D</kbd>
+      </span>
+      <span className="fy-hl ink" ref={inkRef} aria-hidden="true">
+        <Icon n="check" s={15} w={2.2} />
+        <span>Hold to {label.toLowerCase()}</span>
+        <kbd>D</kbd>
       </span>
     </button>
   );

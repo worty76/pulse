@@ -1,302 +1,314 @@
 /**
- * 60fps line-work ridgeline pulse field for Focus mode.
- * Pure hairline strokes (no gradients, no glow surfaces).
- * Scales density with viewport and fieldIntensity, pauses when hidden or settled-paused.
+ * Perspective 3D Joy-Division ridgeline pulse field (Prototype 2 fidelity).
+ * Pure hairline strokes with occluding background fills, travelling P-Q-R-S-T ECG pulse,
+ * radial shockwaves, and damped pointer bulge + parallax CSS vars (--px, --py).
+ * Pauses rAF when tab is hidden or paused & settled; cleans up cleanly on unmount.
  */
-import type { FocusAccentFx } from '../../lib/focus';
+import type { FocusAccentFx, FocusPhase } from '../../lib/focus';
 
 export type RidgelineOptions = {
   intensity: number; // 0..1
   pulseSpikes: boolean;
   pointerReact: boolean;
   accent: FocusAccentFx;
-  paused: boolean;
+  phase: FocusPhase;
   lightTheme: boolean;
 };
 
-type Shockwave = { x: number; y: number; born: number };
-type Spike = { row: number; u: number; speed: number; amp: number };
+type Wave = { x0: number; amp: number; speed: number; t0: number; life: number };
 
 const ACCENT_HEX: Record<FocusAccentFx, { dark: string; light: string }> = {
-  lime: { dark: '#C3F36B', light: '#3D6200' },
-  blue: { dark: '#829BFF', light: '#3651B5' },
-  ink: { dark: '#F4F6F5', light: '#181A18' },
+  lime: { dark: '#C3F36B', light: '#4B6D0A' },
+  blue: { dark: '#829BFF', light: '#4D66D8' },
+  ink: { dark: '#E8EBEF', light: '#1A1C1E' },
 };
 
+const gauss = (x: number, c: number, w: number) => Math.exp(-((x - c) * (x - c)) / (w * w));
+const ecg = (d: number) =>
+  1 * gauss(d, 0, 0.011) -
+  0.26 * gauss(d, -0.019, 0.009) -
+  0.34 * gauss(d, 0.017, 0.011) +
+  0.2 * gauss(d, 0.075, 0.028) +
+  0.11 * gauss(d, -0.085, 0.024);
+
 export class RidgelineField {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  private cv: HTMLCanvasElement;
+  private cx: CanvasRenderingContext2D;
+  private root: HTMLElement;
   private opts: RidgelineOptions;
+  private ys = new Float32Array(131);
+  private W = 0;
+  private H = 0;
   private raf = 0;
-  private t = 0;
-  private lastTs = 0;
-  private energy = 1;
-  private pointer = { x: -9999, y: -9999, active: false };
-  private shocks: Shockwave[] = [];
-  private spikes: Spike[] = [];
-  private nextSpikeAt = 0;
+  private prev = performance.now();
+  private tt = 0;
+  private tick = 0;
+  private alive = true;
   private hidden = false;
-  private destroyed = false;
+  private ro: ResizeObserver | null = null;
 
-  constructor(canvas: HTMLCanvasElement, opts: RidgelineOptions) {
-    this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D context unavailable');
-    this.ctx = ctx;
+  private st = {
+    amp: 0,
+    ampT: 1,
+    speed: 0,
+    speedT: 1,
+    pulse: 0,
+    pulseT: 1,
+    enter: 0,
+    fade: 1,
+    fadeT: 1,
+    ptr: { x: -999, y: -999, tx: -999, ty: -999, e: 0 },
+    waves: [] as Wave[],
+  };
+
+  private col = { bg: '#0A0C0D', line: '146,155,165', accent: '#C3F36B' };
+
+  constructor(cv: HTMLCanvasElement, root: HTMLElement, opts: RidgelineOptions) {
+    this.cv = cv;
+    this.root = root;
+    const cx = cv.getContext('2d');
+    if (!cx) throw new Error('Canvas 2D context unavailable');
+    this.cx = cx;
     this.opts = { ...opts };
+
+    this.applyTargets();
     this.resize();
-    window.addEventListener('resize', this.onResize);
-    document.addEventListener('visibilitychange', this.onVisibility);
-    this.startLoop();
-  }
+    this.readColors();
 
-  update(next: RidgelineOptions): void {
-    const wasPaused = this.opts.paused;
-    this.opts = { ...next };
-    if (wasPaused && !next.paused) {
-      this.ensureRunning();
-    } else if (this.raf === 0) {
-      this.ensureRunning();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.ro = new ResizeObserver(() => this.resize());
+      this.ro.observe(cv);
     }
-  }
-
-  setPointer(x: number, y: number, active: boolean): void {
-    this.pointer.x = x;
-    this.pointer.y = y;
-    this.pointer.active = active;
-    if (active && this.opts.pointerReact) this.ensureRunning();
-  }
-
-  triggerShock(x: number, y: number): void {
-    if (!this.opts.pointerReact) return;
-    this.shocks.push({ x, y, born: performance.now() });
-    if (this.shocks.length > 4) this.shocks.shift();
+    window.addEventListener('pointermove', this.onMove);
+    document.documentElement.addEventListener('mouseleave', this.onLeave);
+    document.addEventListener('visibilitychange', this.onVis);
     this.ensureRunning();
   }
 
-  triggerPulseBurst(): void {
-    if (!this.opts.pulseSpikes) return;
-    const rows = this.rowCount();
-    const mid = Math.floor(rows * 0.5);
-    this.spikes.push({ row: mid, u: 0, speed: 0.72, amp: 1.3 });
+  update(next: RidgelineOptions): void {
+    this.opts = { ...next };
+    this.applyTargets();
+    this.readColors();
+    this.ensureRunning();
+  }
+
+  wave(x0: number, amp = 1, speed = 0.55, life = 2600): void {
+    this.st.waves.push({ x0, amp, speed, t0: performance.now(), life });
+    if (this.st.waves.length > 6) this.st.waves.shift();
+    this.ensureRunning();
+  }
+
+  fadeOut(): void {
+    this.st.fadeT = 0;
     this.ensureRunning();
   }
 
   destroy(): void {
-    this.destroyed = true;
+    this.alive = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    window.removeEventListener('resize', this.onResize);
-    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.ro?.disconnect();
+    window.removeEventListener('pointermove', this.onMove);
+    document.documentElement.removeEventListener('mouseleave', this.onLeave);
+    document.removeEventListener('visibilitychange', this.onVis);
   }
 
-  private onResize = () => {
-    this.resize();
-    this.draw(performance.now());
+  private applyTargets(): void {
+    const inten = Math.max(0.05, this.opts.intensity);
+    if (this.opts.phase === 'active') {
+      this.st.ampT = inten;
+      this.st.speedT = 0.55 + inten * 0.65;
+      this.st.pulseT = this.opts.pulseSpikes ? 1 : 0;
+    } else if (this.opts.phase === 'paused') {
+      this.st.ampT = inten * 0.22;
+      this.st.speedT = 0.08;
+      this.st.pulseT = 0;
+    } else {
+      this.st.ampT = inten * 0.5;
+      this.st.speedT = 0.3;
+      this.st.pulseT = 0;
+    }
+  }
+
+  private readColors(): void {
+    this.col.bg = getComputedStyle(this.root).backgroundColor || (this.opts.lightTheme ? '#E6E1D5' : '#0A0C0D');
+    this.col.line = this.opts.lightTheme ? '70,62,48' : '146,155,165';
+    this.col.accent = this.opts.lightTheme
+      ? ACCENT_HEX[this.opts.accent].light
+      : ACCENT_HEX[this.opts.accent].dark;
+  }
+
+  private resize(): void {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    this.W = this.cv.clientWidth || window.innerWidth;
+    this.H = this.cv.clientHeight || window.innerHeight;
+    this.cv.width = Math.max(1, Math.round(this.W * d));
+    this.cv.height = Math.max(1, Math.round(this.H * d));
+    this.cx.setTransform(d, 0, 0, d, 0, 0);
+  }
+
+  private onMove = (e: PointerEvent) => {
+    this.st.ptr.tx = e.clientX;
+    this.st.ptr.ty = e.clientY;
+    if (this.opts.pointerReact) this.ensureRunning();
   };
 
-  private onVisibility = () => {
+  private onLeave = () => {
+    this.st.ptr.tx = -999;
+    this.st.ptr.ty = -999;
+  };
+
+  private onVis = () => {
     this.hidden = document.hidden;
     if (this.hidden && this.raf) {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
     } else if (!this.hidden) {
-      this.lastTs = performance.now();
+      this.prev = performance.now();
       this.ensureRunning();
     }
   };
 
-  private resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-    this.canvas.width = Math.max(1, Math.floor(w * dpr));
-    this.canvas.height = Math.max(1, Math.floor(h * dpr));
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  private rowCount(): number {
-    const mobile = (this.canvas.clientWidth || window.innerWidth) < 640;
-    const maxRows = mobile ? 24 : 40;
-    const scale = 0.35 + 0.65 * this.opts.intensity;
-    return Math.max(8, Math.round(maxRows * scale));
-  }
-
-  private colCount(): number {
-    const mobile = (this.canvas.clientWidth || window.innerWidth) < 640;
-    return mobile ? 80 : 130;
-  }
-
-  private startLoop(): void {
-    this.lastTs = performance.now();
-    this.ensureRunning();
-  }
-
   private ensureRunning(): void {
-    if (this.destroyed || this.hidden || this.raf) return;
-    this.lastTs = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
+    if (!this.alive || this.hidden || this.raf) return;
+    this.prev = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
   }
-
-  private tick = (now: number) => {
-    this.raf = 0;
-    if (this.destroyed || this.hidden) return;
-
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
-    this.lastTs = now;
-
-    const targetEnergy = this.opts.paused ? 0.12 : 1;
-    this.energy += (targetEnergy - this.energy) * Math.min(1, dt * 4);
-
-    const speed = (0.35 + this.opts.intensity * 0.9) * this.energy;
-    this.t += dt * speed;
-
-    // Spawn periodic ECG spikes along a row when enabled and active
-    if (this.opts.pulseSpikes && !this.opts.paused && now >= this.nextSpikeAt) {
-      const rows = this.rowCount();
-      const row = Math.floor(rows * 0.25 + Math.random() * rows * 0.5);
-      this.spikes.push({ row, u: -0.05, speed: 0.42 + Math.random() * 0.22, amp: 0.85 + Math.random() * 0.4 });
-      if (this.spikes.length > 3) this.spikes.shift();
-      this.nextSpikeAt = now + 2600 + Math.random() * 2400;
-    }
-
-    for (let i = this.spikes.length - 1; i >= 0; i--) {
-      this.spikes[i].u += dt * this.spikes[i].speed;
-      if (this.spikes[i].u > 1.15) this.spikes.splice(i, 1);
-    }
-    for (let i = this.shocks.length - 1; i >= 0; i--) {
-      if (now - this.shocks[i].born > 1200) this.shocks.splice(i, 1);
-    }
-
-    this.draw(now);
-
-    // Pause rAF loop once paused and settled (zero background CPU)
-    const settledPaused =
-      this.opts.paused &&
-      Math.abs(this.energy - targetEnergy) < 0.01 &&
-      this.spikes.length === 0 &&
-      this.shocks.length === 0 &&
-      !this.pointer.active;
-
-    if (!settledPaused) {
-      this.raf = requestAnimationFrame(this.tick);
-    }
-  };
 
   private draw(now: number): void {
-    const ctx = this.ctx;
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-    ctx.clearRect(0, 0, w, h);
+    const { cx, W, H, st, col } = this;
+    const small = W < 720;
+    const scale = 0.45 + 0.55 * this.opts.intensity;
+    const N = Math.max(10, Math.round((small ? 24 : 40) * scale));
+    const M = small ? 80 : 130;
+    if (this.ys.length < M + 1) this.ys = new Float32Array(M + 1);
+    const ys = this.ys;
 
-    const rows = this.rowCount();
-    const cols = this.colCount();
-    const intensity = this.opts.intensity;
-    const baseAmp = (10 + intensity * 26) * (0.45 + 0.55 * this.energy);
-    const padY = h * 0.08;
-    const spanY = h - padY * 2;
+    const top = H * (small ? 0.5 : 0.46);
+    const bot = H - (small ? 184 : 164);
+    const amp0 = st.amp * st.fade;
+    cx.clearRect(0, 0, W, H);
+    if (amp0 <= 0.001 && st.fade <= 0.001) return;
 
-    const lineRgb = this.opts.lightTheme ? '24, 26, 24' : '244, 246, 245';
-    const accentHex = this.opts.lightTheme
-      ? ACCENT_HEX[this.opts.accent].light
-      : ACCENT_HEX[this.opts.accent].dark;
+    const wv = st.waves.filter((w) => now - w.t0 < w.life);
+    st.waves = wv;
 
-    ctx.lineWidth = 1;
+    for (let i = 0; i < N; i++) {
+      const u = i / Math.max(1, N - 1);
+      const y0 = top + (bot - top) * Math.pow(u, 1.28);
+      const ea = Math.max(0, Math.min(1, (st.enter - (1 - u) * 0.55) / 0.45));
+      if (ea <= 0.001) continue;
 
-    for (let r = 0; r < rows; r++) {
-      const ry = padY + (r / Math.max(1, rows - 1)) * spanY;
-      const centerDist = Math.abs(r / Math.max(1, rows - 1) - 0.5) * 2;
-      const rowAlpha = (0.04 + (1 - centerDist) * 0.09) * (0.45 + 0.55 * intensity);
-      const rowSpike = this.spikes.find((sp) => sp.row === r);
+      const A = (16 + 38 * Math.pow(u, 1.35)) * amp0 * ea;
+      const sx = ((this.tt * 0.14 - u * 0.32) % 1.32 + 1.32) % 1.32 - 0.16;
+      let lo = M + 1;
+      let hi = -1;
 
-      ctx.beginPath();
-      for (let c = 0; c <= cols; c++) {
-        const u = c / cols;
-        const x = u * w;
-        const env = Math.sin(u * Math.PI);
-        let dy =
-          (Math.sin(u * 6.5 + this.t * 1.1 + r * 0.35) * 0.55 +
-            Math.sin(u * 13 - this.t * 0.7 + r * 0.7) * 0.28 +
-            Math.cos(u * 3.2 + this.t * 0.45 - r * 0.2) * 0.17) *
-          baseAmp *
-          env *
-          (0.35 + 0.65 * (1 - centerDist));
+      for (let j = 0; j <= M; j++) {
+        const x = j / M;
+        const xp = x * W * 1.04 - W * 0.02;
+        const env = 0.16 + 0.84 * gauss(x, 0.5, 0.3);
+        const n =
+          Math.sin(x * 6.2 + this.tt * 0.55 + i * 0.31) * 0.5 +
+          Math.sin(x * 13.1 - this.tt * 0.8 + i * 0.7) * 0.3 +
+          Math.sin(x * 23.7 + this.tt * 1.2 - i * 1.1) * 0.2;
+        const room = 1 - 0.94 * gauss(x, 0.5, 0.3) * Math.max(0, 1 - u * 0.3);
+        let h = Math.pow(Math.max(0, n * 0.5 + 0.5), 2.4) * env * A * room;
 
-        if (this.opts.pointerReact && this.pointer.active) {
-          const dxp = x - this.pointer.x;
-          const dyp = ry - this.pointer.y;
-          const d2 = dxp * dxp + dyp * dyp;
-          if (d2 < 32000) {
-            dy -= Math.exp(-d2 / 9000) * 18 * (0.5 + 0.5 * intensity);
+        if (st.pulse > 0.01) {
+          const dd = x - sx;
+          if (dd > -0.12 && dd < 0.14) {
+            const sp = ecg(dd) * A * 1.5 * room * st.pulse;
+            h += sp;
+            if (j < lo) lo = j;
+            if (j > hi) hi = j;
           }
         }
 
-        if (this.opts.pointerReact && this.shocks.length > 0) {
-          for (const sh of this.shocks) {
-            const age = (now - sh.born) / 1000;
-            const radius = age * 460;
-            const dist = Math.hypot(x - sh.x, ry - sh.y);
-            const band = Math.abs(dist - radius);
-            if (band < 48) {
-              dy -= Math.cos((band / 48) * Math.PI * 0.5) * (1 - age / 1.2) * 14;
-            }
-          }
+        for (let k = 0; k < wv.length; k++) {
+          const w = wv[k];
+          const age = (now - w.t0) / 1000;
+          const r = age * w.speed;
+          h += w.amp * Math.exp(-age * 1.5) * A * 1.7 * gauss(Math.abs(x - w.x0), r, 0.055);
         }
 
-        if (rowSpike) {
-          const du = u - rowSpike.u;
-          if (Math.abs(du) < 0.045) {
-            // Sharp ECG QRS pulse
-            const qrs =
-              Math.exp(-((du / 0.009) ** 2)) * -26 * rowSpike.amp +
-              Math.exp(-(((du - 0.014) / 0.007) ** 2)) * 10 * rowSpike.amp;
-            dy += qrs;
-          }
+        if (this.opts.pointerReact && st.ptr.e > 0.01) {
+          h +=
+            st.ptr.e *
+            34 *
+            Math.exp(-((xp - st.ptr.x) * (xp - st.ptr.x)) / (2 * 80 * 80)) *
+            Math.exp(-((y0 - st.ptr.y) * (y0 - st.ptr.y)) / (2 * 70 * 70));
         }
-
-        const y = ry + dy;
-        if (c === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        ys[j] = y0 - h;
       }
-      ctx.strokeStyle = `rgba(${lineRgb}, ${rowAlpha.toFixed(3)})`;
-      ctx.stroke();
 
-      // Draw accent highlight segment over the travelling ECG spike
-      if (rowSpike && this.opts.pulseSpikes) {
-        ctx.beginPath();
-        let started = false;
-        const startC = Math.max(0, Math.floor((rowSpike.u - 0.05) * cols));
-        const endC = Math.min(cols, Math.ceil((rowSpike.u + 0.05) * cols));
-        for (let c = startC; c <= endC; c++) {
-          const u = c / cols;
-          const x = u * w;
-          const env = Math.sin(u * Math.PI);
-          let dy =
-            (Math.sin(u * 6.5 + this.t * 1.1 + r * 0.35) * 0.55 +
-              Math.sin(u * 13 - this.t * 0.7 + r * 0.7) * 0.28 +
-              Math.cos(u * 3.2 + this.t * 0.45 - r * 0.2) * 0.17) *
-            baseAmp *
-            env *
-            (0.35 + 0.65 * (1 - centerDist));
-          const du = u - rowSpike.u;
-          const qrs =
-            Math.exp(-((du / 0.009) ** 2)) * -26 * rowSpike.amp +
-            Math.exp(-(((du - 0.014) / 0.007) ** 2)) * 10 * rowSpike.amp;
-          dy += qrs;
-          if (!started) {
-            ctx.moveTo(x, ry + dy);
-            started = true;
-          } else {
-            ctx.lineTo(x, ry + dy);
-          }
+      cx.beginPath();
+      cx.moveTo(-W * 0.02, ys[0]);
+      for (let j = 1; j <= M; j++) {
+        cx.lineTo((j / M) * W * 1.04 - W * 0.02, ys[j]);
+      }
+      cx.lineWidth = 1;
+      cx.strokeStyle = `rgba(${col.line},${((0.07 + 0.5 * Math.pow(u, 1.5)) * Math.min(1, ea * 1.4) * st.fade).toFixed(3)})`;
+      cx.stroke();
+
+      // Occluding fill behind each ridge gives true 3D perspective depth
+      cx.lineTo(W * 1.02, H + 8);
+      cx.lineTo(-W * 0.02, H + 8);
+      cx.closePath();
+      cx.fillStyle = col.bg;
+      cx.fill();
+
+      if (st.pulse > 0.02 && hi > lo) {
+        cx.beginPath();
+        for (let j = lo; j <= hi; j++) {
+          const xx = (j / M) * W * 1.04 - W * 0.02;
+          if (j === lo) cx.moveTo(xx, ys[j]);
+          else cx.lineTo(xx, ys[j]);
         }
-        ctx.strokeStyle = accentHex;
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 1;
+        cx.lineWidth = 1.6;
+        cx.strokeStyle = col.accent;
+        cx.globalAlpha = Math.min(1, (0.12 + 0.8 * u) * st.pulse * ea) * st.fade;
+        cx.stroke();
+        cx.globalAlpha = 1;
       }
     }
   }
+
+  private frame = (now: number) => {
+    this.raf = 0;
+    if (!this.alive || this.hidden) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.prev) / 1000));
+    this.prev = now;
+    const k = (r: number) => 1 - Math.exp(-dt * r);
+
+    const { st } = this;
+    st.amp += (st.ampT - st.amp) * k(2.6);
+    st.speed += (st.speedT - st.speed) * k(2.2);
+    st.pulse += (st.pulseT - st.pulse) * k(3);
+    st.fade += (st.fadeT - st.fade) * k(9);
+    st.enter = Math.min(1, st.enter + dt / 1.7);
+    this.tt += dt * st.speed;
+
+    const p = st.ptr;
+    p.x += (p.tx - p.x) * k(9);
+    p.y += (p.ty - p.y) * k(9);
+    p.e += ((p.tx > -900 ? 1 : 0) - p.e) * k(4);
+
+    if (this.opts.pointerReact) {
+      this.root.style.setProperty('--px', (p.x / Math.max(this.W, 1) - 0.5).toFixed(3));
+      this.root.style.setProperty('--py', (p.y / Math.max(this.H, 1) - 0.5).toFixed(3));
+    }
+
+    if ((this.tick++ & 7) === 0) this.readColors();
+    this.draw(now);
+
+    const settledPaused =
+      this.opts.phase === 'paused' &&
+      Math.abs(st.amp - st.ampT) < 0.008 &&
+      st.waves.length === 0 &&
+      p.e < 0.01;
+    if (!settledPaused) {
+      this.raf = requestAnimationFrame(this.frame);
+    }
+  };
 }
