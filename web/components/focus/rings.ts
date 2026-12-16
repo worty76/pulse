@@ -31,7 +31,8 @@ export function spawnRing(x: number, y: number, opts: RingOptions): void {
   const svg = ensureSvg();
   if (!svg || typeof Element === 'undefined' || !Element.prototype.animate) return;
 
-  const g = document.createElementNS(svg.namespaceURI, 'g');
+  const ns = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(ns, 'g');
   g.setAttribute('transform', `translate(${x} ${y})`);
   svg.appendChild(g);
 
@@ -40,7 +41,7 @@ export function spawnRing(x: number, y: number, opts: RingOptions): void {
   const color = opts.color ?? 'var(--lime)';
 
   const mk = (strokeW: number, opacity: number): [SVGCircleElement, number] => {
-    const c = document.createElementNS(svg.namespaceURI, 'circle');
+    const c = document.createElementNS(ns, 'circle');
     c.setAttribute('r', '1');
     c.setAttribute('fill', 'none');
     c.setAttribute('stroke', color);
