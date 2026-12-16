@@ -16,7 +16,7 @@ import type {
   Settings,
 } from './client';
 
-type GoalRec = GoalWithProgress['goal'] & { target: number };
+type GoalRec = Omit<GoalWithProgress, 'progress' | 'status'> & { target: number };
 
 interface DemoDB {
   settings: Settings;
@@ -260,7 +260,7 @@ function toState(d: DemoDB, today: string): S.State {
 function goalWithProgress(s: S.State, g: GoalRec): GoalWithProgress {
   const p = S.goalProgress(s, g.id);
   const { target: _t, ...goal } = g;
-  return { goal, progress: p, status: S.goalStatus(p) };
+  return { ...goal, progress: p, status: S.goalStatus(p) };
 }
 
 function contribution(s: S.State, g: GoalRec, from: string, to: string): number {
@@ -406,7 +406,7 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
       const end = date > today ? today : date;
       const h = s.habits.find((x) => x.id === act.id)!;
       const out: ActivityDetail = {
-        activity: act,
+        ...act,
         streak: S.streak(s, act.id, date),
         consistency: S.habitConsistency(s, act.id, today, 30),
         days: S.lastDays(end, 28).map((dt) => ({
