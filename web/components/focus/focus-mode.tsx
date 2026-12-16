@@ -334,8 +334,8 @@ export function FocusMode({ focus, fx, onUpdateFx, lightTheme }: Props) {
       aria-label={`Focus on ${currentItem.activity.name}`}
       className={
         'fx-ov' +
-        (entered ? ' in' : '') +
-        (idle ? ' idle' : '') +
+        (entered ? ' fx-in' : '') +
+        (idle ? ' fx-idle' : '') +
         ` fx-entry-${eff.entry}` +
         ` fx-acc-${eff.accent}`
       }
